@@ -1,0 +1,418 @@
+/* =========================================================
+   SIDEBAR — MICROSOFT TO DO STYLE
+   ========================================================= */
+
+:root {
+  --sidebar-width: 260px;
+  --sidebar-width-collapsed: 64px;
+}
+
+.sidebar {
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  height: 100vh;
+
+  background: #f3f3f3;
+  border-right: 1px solid #e3e3e3;
+
+  display: flex;
+  flex-direction: column;
+
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 100;
+
+  transition: width 0.3s ease, min-width 0.3s ease,
+    background 0.25s ease, border-color 0.25s ease;
+  overflow: hidden;
+}
+
+/* Yığılmış (collapsed) vəziyyət */
+.sidebar.collapsed {
+  width: var(--sidebar-width-collapsed);
+  min-width: var(--sidebar-width-collapsed);
+}
+
+/* ---------- YUXARI HİSSƏ (Hamburger + Logo) ---------- */
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  gap: 12px;
+  border-bottom: 1px solid #e3e3e3;
+  height: 76px;
+  min-height: 76px;
+  flex-shrink: 0;
+}
+
+.sidebar-hamburger {
+  background: transparent;
+  border: none;
+  color: #5a75c2;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+
+.sidebar-hamburger:hover {
+  background: #e3e3e3;
+}
+
+.sidebar-logo {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.sidebar-logo-img {
+  max-width: 110px;
+  max-height: 36px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.sidebar-logo-text {
+  font-size: 22px;
+  font-weight: 800;
+  color: #5a75c2;
+  letter-spacing: 2px;
+}
+
+/* ---------- HESAB ---------- */
+
+.sidebar-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  min-height: 76px;
+}
+
+.sidebar-user-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #5a3fc0;
+  color: #ffffff;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 17px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.sidebar-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sidebar-user-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #242424;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-user-rol {
+  font-size: 12px;
+  color: #707070;
+  white-space: nowrap;
+}
+
+/* ---------- NAVIQASIYA ---------- */
+
+.sidebar-nav {
+  flex: 1;
+  padding: 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c4c4c4 transparent;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  width: 5px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+  background: #c4c4c4;
+  border-radius: 10px;
+}
+
+.sidebar-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+
+  min-height: 40px;
+  padding: 0 12px;
+
+  border-radius: 6px;
+  cursor: pointer;
+
+  color: #242424;
+  font-size: 14px;
+  font-weight: 400;
+
+  transition: background 0.15s ease;
+}
+
+.sidebar.collapsed .sidebar-nav-item {
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar-nav-item:hover {
+  background: #e8e8e8;
+}
+
+.sidebar-nav-item.aktiv {
+  background: #dcdcdc;
+  font-weight: 600;
+}
+
+.sidebar-nav-icon {
+  width: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 16px;
+  flex-shrink: 0;
+
+  color: #5a75c2;
+}
+
+.sidebar-nav-label {
+  flex: 1;
+  min-width: 0;
+
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- AŞAĞI ---------- */
+
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+
+  padding: 10px 12px;
+  border-top: 1px solid #d6d6d6;
+}
+
+.sidebar.collapsed .sidebar-footer {
+  justify-content: center;
+  flex-direction: column;
+  padding: 10px 8px;
+}
+
+.sidebar-icon-btn {
+  width: 36px;
+  height: 36px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: transparent;
+  color: #5a75c2;
+
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+
+  font-size: 15px;
+
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-icon-btn:hover {
+  background: #e3e3e3;
+}
+
+.sidebar-icon-btn.danger {
+  color: #d95c5c;
+}
+
+.sidebar-icon-btn.danger:hover {
+  background: #fde8e8;
+}
+
+/* =========================================================
+   DARK MODE
+   ========================================================= */
+
+body.dark-mode .sidebar {
+  background: #1b1b1b;
+  border-right-color: #2a2a2a;
+}
+
+body.dark-mode .sidebar-header {
+  border-bottom-color: #2a2a2a;
+}
+
+body.dark-mode .sidebar-hamburger {
+  color: #8ea7ed;
+}
+
+body.dark-mode .sidebar-hamburger:hover {
+  background: #2f2f2f;
+}
+
+body.dark-mode .sidebar-account {
+  border-bottom-color: #2a2a2a;
+}
+
+body.dark-mode .sidebar-logo-text {
+  color: #8ea7ed;
+}
+
+body.dark-mode .sidebar-user-name {
+  color: #f1f1f1;
+}
+
+body.dark-mode .sidebar-user-rol {
+  color: #9a9a9a;
+}
+
+body.dark-mode .sidebar-nav-item {
+  color: #e6e6e6;
+}
+
+body.dark-mode .sidebar-nav-item:hover {
+  background: #2a2a2a;
+}
+
+body.dark-mode .sidebar-nav-item.aktiv {
+  background: #333333;
+}
+
+body.dark-mode .sidebar-nav-icon {
+  color: #8ea7ed;
+}
+
+body.dark-mode .sidebar-nav::-webkit-scrollbar-thumb {
+  background: #444444;
+}
+
+body.dark-mode .sidebar-footer {
+  border-top-color: #333333;
+}
+
+body.dark-mode .sidebar-icon-btn {
+  color: #8ea7ed;
+}
+
+body.dark-mode .sidebar-icon-btn:hover {
+  background: #2f2f2f;
+}
+
+body.dark-mode .sidebar-icon-btn.danger {
+  color: #e58b8b;
+}
+
+body.dark-mode .sidebar-icon-btn.danger:hover {
+  background: rgba(217, 92, 92, 0.15);
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 800px) {
+  :root {
+    --sidebar-width: 220px;
+    --sidebar-width-collapsed: 60px;
+  }
+}
+
+.sidebar.collapsed .sidebar-hamburger.expand-arrow {
+  background: rgba(90, 117, 194, 0.12);
+  font-size: 16px;
+}
+
+.sidebar.collapsed .sidebar-hamburger.expand-arrow:hover {
+  background: rgba(90, 117, 194, 0.22);
+}
+
+/* =========================================================
+   YIĞ / GENİŞLƏNDİR OXU — sidebar / dashboard sərhədinin ortasında
+   (Sidebar.css faylının ƏN SONUNA əlavə edin)
+   ========================================================= */
+
+.sidebar-expand-edge {
+  position: fixed;
+  top: 38px; /* 76px hündürlüklü başlıqla eyni şaquli mərkəz */
+  left: var(--sidebar-width-collapsed);
+  transform: translate(-50%, -50%);
+  z-index: 300;
+
+  width: 28px;
+  height: 28px;
+  padding: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #ffffff;
+  color: #5a75c2;
+  border: 1px solid #e3e3e3;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+
+  font-size: 11px;
+  cursor: pointer;
+
+  transition: left 0.3s ease, background 0.15s ease, color 0.15s ease,
+    box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+/* Sidebar açıq olanda ox sağ sərhədə keçir və ← olur */
+.sidebar-expand-edge.is-open {
+  left: var(--sidebar-width);
+}
+
+.sidebar-expand-edge:hover {
+  background: #5a75c2;
+  color: #ffffff;
+  border-color: #5a75c2;
+  box-shadow: 0 4px 12px rgba(90, 117, 194, 0.4);
+  transform: translate(-50%, -50%) scale(1.12);
+}
+
+body.dark-mode .sidebar-expand-edge {
+  background: #2a2a2a;
+  color: #8ea7ed;
+  border-color: #3a3a3a;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+body.dark-mode .sidebar-expand-edge:hover {
+  background: #8ea7ed;
+  color: #1b1b1b;
+  border-color: #8ea7ed;
+}

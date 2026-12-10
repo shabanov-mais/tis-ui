@@ -1,0 +1,9 @@
+.rank-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: none !important;
+}
+
+.rank-select::-ms-expand {
+  display: none;
+}

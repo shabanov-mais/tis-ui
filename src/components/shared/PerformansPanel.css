@@ -1,0 +1,121 @@
+.performans-list {
+  padding: 15px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.performans-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 15px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: 10px;
+  transition: all 0.2s;
+  gap: 20px;
+}
+
+.performans-item:hover {
+  background: var(--bg-tertiary);
+  border-color: var(--border-hover);
+}
+
+.performans-item-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 200px;
+}
+
+.performans-sira {
+  width: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.performans-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.performans-ad {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.performans-rol {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.performans-stats {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.performans-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 50px;
+}
+
+.pstat-sayi {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.pstat-sayi.aktiv {
+  color: var(--warning);
+}
+
+.pstat-sayi.tamamlandi {
+  color: var(--success);
+}
+
+.pstat-ad {
+  font-size: 10px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.performans-faiz-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 150px;
+}
+
+.performans-faiz-bar {
+  flex: 1;
+  height: 6px;
+  background: var(--border-primary);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.performans-faiz-dolu {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--success));
+  border-radius: 3px;
+  transition: width 0.5s ease;
+}
+
+.performans-faiz-metn {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  min-width: 35px;
+  text-align: right;
+}

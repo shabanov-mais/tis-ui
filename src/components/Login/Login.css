@@ -1,0 +1,805 @@
+
+/* =========================================================
+   LOGIN — MICROSOFT TO DO STYLE
+   LIGHT / CLEAN / MINIMAL
+   ========================================================= */
+
+
+/* =========================================================
+   GLOBAL
+   ========================================================= */
+
+.login-page {
+  width: 100vw;
+  height: 100vh;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  position: fixed;
+  inset: 0;
+
+  padding: 20px;
+
+  font-family:
+    "Inter",
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+
+  overflow: hidden;
+
+  background: #f5f6f8;
+
+  color: #242424;
+}
+
+
+/* =========================================================
+   THEME TOGGLE
+   ========================================================= */
+
+.login-theme-toggle {
+  position: absolute;
+
+  top: 20px;
+  right: 20px;
+
+  z-index: 50;
+
+  opacity: 1;
+}
+
+
+/* =========================================================
+   MAIN CARD
+   ========================================================= */
+
+.login-card {
+  display: flex;
+
+  width: 100%;
+  max-width: 860px;
+
+  min-height: 520px;
+  max-height: 560px;
+
+  background: #ffffff;
+
+  border: 1px solid #e5e7eb;
+
+  border-radius: 10px;
+
+  overflow: hidden;
+
+  position: relative;
+
+  z-index: 10;
+
+  box-shadow:
+    0 8px 30px rgba(0, 0, 0, 0.08);
+}
+
+
+/* =========================================================
+   SOL TƏRƏF
+   ========================================================= */
+
+.login-visual {
+  flex: 1;
+
+  min-width: 0;
+
+  background:
+    linear-gradient(
+      180deg,
+      #f7f9fc 0%,
+      #eef3f8 100%
+    );
+
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+
+  justify-content: center;
+  align-items: center;
+
+  padding: 36px;
+
+  overflow: hidden;
+}
+
+
+/* =========================================================
+   SOL TƏRƏFİN SADƏ DEKORU
+   ========================================================= */
+
+.login-visual::before {
+  content: "";
+
+  position: absolute;
+
+  width: 280px;
+  height: 280px;
+
+  border-radius: 50%;
+
+  background: rgba(37, 99, 235, 0.045);
+
+  top: -100px;
+  right: -100px;
+}
+
+
+.login-visual::after {
+  content: "";
+
+  position: absolute;
+
+  width: 220px;
+  height: 220px;
+
+  border-radius: 50%;
+
+  background: rgba(37, 99, 235, 0.035);
+
+  bottom: -100px;
+  left: -100px;
+}
+
+
+/* =========================================================
+   LOGO CONTAINER
+   ========================================================= */
+
+.login-logo-center {
+  position: relative;
+
+  width: 180px;
+  height: 180px;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  z-index: 2;
+
+  pointer-events: none;
+}
+
+
+/* =========================================================
+   LOGO
+   ========================================================= */
+
+.login-logo {
+  display: block;
+
+  width: 150px;
+  height: 150px;
+
+  object-fit: contain;
+
+  filter:
+    drop-shadow(
+      0 8px 18px rgba(0, 0, 0, 0.10)
+    );
+
+  transform: none;
+
+  backface-visibility: hidden;
+}
+
+
+/* =========================================================
+   SOL TƏRƏF CONTENT
+   ========================================================= */
+
+.login-visual-content {
+  position: relative;
+
+  z-index: 3;
+
+  width: 100%;
+
+  max-width: 320px;
+
+  text-align: center;
+
+  margin-top: 18px;
+}
+
+
+/* =========================================================
+   SOL ŞÜAR
+   ========================================================= */
+
+.login-visual h2 {
+  color: #242424;
+
+  font-size: 24px;
+
+  font-weight: 600;
+
+  line-height: 1.3;
+
+  margin: 0;
+
+  letter-spacing: -0.3px;
+}
+
+
+/* =========================================================
+   SAĞ TƏRƏF
+   ========================================================= */
+
+.login-form-side {
+  flex: 1;
+
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  padding: 42px 44px;
+
+  background: #ffffff;
+
+  position: relative;
+}
+
+
+/* =========================================================
+   FORM CONTAINER
+   ========================================================= */
+
+.login-form-container {
+  flex: 1;
+
+  display: flex;
+  flex-direction: column;
+
+  justify-content: center;
+
+  max-width: 320px;
+
+  margin: 0 auto;
+
+  width: 100%;
+}
+
+
+/* =========================================================
+   HEADER
+   ========================================================= */
+
+.login-header {
+  text-align: left;
+
+  margin-bottom: 28px;
+}
+
+
+/* =========================================================
+   HEADER ICON
+   ========================================================= */
+
+.login-icon-box {
+  width: 40px;
+  height: 40px;
+
+  border: none;
+
+  border-radius: 6px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  margin: 0 0 14px;
+
+  color: #2564cf;
+
+  background: #eef4ff;
+
+  font-size: 17px;
+}
+
+
+/* =========================================================
+   HEADER TITLE
+   ========================================================= */
+
+.login-header h1 {
+  font-size: 24px;
+
+  font-weight: 600;
+
+  color: #242424;
+
+  margin: 0 0 7px 0;
+
+  letter-spacing: -0.3px;
+}
+
+
+/* =========================================================
+   HEADER DESCRIPTION
+   ========================================================= */
+
+.login-header p {
+  font-size: 13px;
+
+  line-height: 1.5;
+
+  color: #616161;
+
+  margin: 0;
+}
+
+
+/* =========================================================
+   FORM
+   ========================================================= */
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+
+  gap: 17px;
+}
+
+
+/* =========================================================
+   INPUT GROUP
+   ========================================================= */
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+
+  gap: 6px;
+}
+
+
+/* =========================================================
+   LABEL
+   ========================================================= */
+
+.input-group label {
+  font-size: 12px;
+
+  font-weight: 600;
+
+  color: #323130;
+}
+
+
+/* =========================================================
+   INPUT WRAPPER
+   ========================================================= */
+
+.input-wrapper {
+  position: relative;
+
+  display: flex;
+
+  align-items: center;
+}
+
+
+/* =========================================================
+   INPUT ICON
+   ========================================================= */
+
+.input-icon {
+  position: absolute;
+
+  left: 12px;
+
+  color: #8a8886;
+
+  font-size: 13px;
+
+  z-index: 2;
+
+  transition:
+    color 0.15s ease;
+}
+
+
+/* =========================================================
+   INPUT
+   ========================================================= */
+
+.input-wrapper input {
+  width: 100%;
+
+  height: 42px;
+
+  padding:
+    0 14px 0 36px;
+
+  border: 1px solid #c8c6c4;
+
+  border-radius: 4px;
+
+  font-size: 13px;
+
+  color: #242424;
+
+  outline: none;
+
+  background: #ffffff;
+
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+
+/* =========================================================
+   PLACEHOLDER
+   ========================================================= */
+
+.input-wrapper input::placeholder {
+  color: #8a8886;
+
+  opacity: 1;
+}
+
+
+/* =========================================================
+   INPUT HOVER
+   ========================================================= */
+
+.input-wrapper input:hover {
+  border-color: #8a8886;
+}
+
+
+/* =========================================================
+   INPUT FOCUS
+   ========================================================= */
+
+.input-wrapper input:focus {
+  border-color: #2564cf;
+
+  box-shadow:
+    0 0 0 1px #2564cf;
+}
+
+
+/* =========================================================
+   ICON FOCUS
+   ========================================================= */
+
+.input-wrapper:focus-within .input-icon {
+  color: #2564cf;
+}
+
+
+/* =========================================================
+   PASSWORD TOGGLE
+   ========================================================= */
+
+.toggle-parol {
+  position: absolute;
+
+  right: 9px;
+
+  background: transparent;
+
+  border: none;
+
+  color: #8a8886;
+
+  cursor: pointer;
+
+  padding: 5px;
+
+  font-size: 13px;
+
+  z-index: 3;
+
+  transition:
+    color 0.15s ease;
+}
+
+
+.toggle-parol:hover {
+  color: #2564cf;
+}
+
+
+/* =========================================================
+   OPTIONS
+   ========================================================= */
+
+.login-options {
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  margin-top: -2px;
+}
+
+
+/* =========================================================
+   CHECKBOX
+   ========================================================= */
+
+.checkbox-label {
+  display: flex;
+
+  align-items: center;
+
+  gap: 7px;
+
+  font-size: 12px;
+
+  color: #323130;
+
+  cursor: pointer;
+}
+
+
+.checkbox-label input {
+  accent-color: #2564cf;
+
+  width: 14px;
+  height: 14px;
+
+  cursor: pointer;
+}
+
+
+/* =========================================================
+   FORGOT LINK
+   ========================================================= */
+
+.forgot-link {
+  font-size: 12px;
+
+  color: #2564cf;
+
+  text-decoration: none;
+
+  font-weight: 500;
+
+  transition:
+    color 0.15s ease;
+}
+
+
+.forgot-link:hover {
+  color: #174ea6;
+
+  text-decoration: underline;
+}
+
+
+/* =========================================================
+   ERROR
+   ========================================================= */
+
+.error-message {
+  color: #a4262c;
+
+  font-size: 12px;
+
+  line-height: 1.4;
+
+  background: #fdf3f4;
+
+  padding: 8px 10px;
+
+  border-radius: 4px;
+
+  border: 1px solid #f1c7ca;
+
+  text-align: left;
+}
+
+
+/* =========================================================
+   LOGIN BUTTON
+   ========================================================= */
+
+.login-btn {
+  width: 100%;
+
+  height: 42px;
+
+  background: #2564cf;
+
+  color: #ffffff;
+
+  border: none;
+
+  border-radius: 4px;
+
+  font-size: 13px;
+
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+
+  display: flex;
+
+  align-items: center;
+  justify-content: center;
+
+  margin-top: 2px;
+}
+
+
+/* =========================================================
+   BUTTON HOVER
+   ========================================================= */
+
+.login-btn:hover:not(:disabled) {
+  background: #185abd;
+
+  box-shadow:
+    0 3px 8px rgba(37, 100, 207, 0.20);
+}
+
+
+/* =========================================================
+   BUTTON ACTIVE
+   ========================================================= */
+
+.login-btn:active:not(:disabled) {
+  background: #124b9e;
+
+  box-shadow: none;
+}
+
+
+/* =========================================================
+   DISABLED
+   ========================================================= */
+
+.login-btn:disabled {
+  opacity: 0.65;
+
+  cursor: not-allowed;
+}
+
+
+/* =========================================================
+   LOADER
+   ========================================================= */
+
+.btn-loader {
+  width: 15px;
+  height: 15px;
+
+  border: 2px solid rgba(255, 255, 255, 0.45);
+
+  border-top-color: #ffffff;
+
+  border-radius: 50%;
+
+  animation: spin 0.8s linear infinite;
+}
+
+
+/* =========================================================
+   SPIN
+   ========================================================= */
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* =========================================================
+   FOOTER
+   ========================================================= */
+
+.login-footer {
+  text-align: center;
+
+  font-size: 11px;
+
+  color: #8a8886;
+
+  margin-top: auto;
+
+  padding-top: 20px;
+}
+
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 768px) {
+
+  .login-page {
+    padding: 0;
+
+    background: #ffffff;
+  }
+
+
+  .login-card {
+    flex-direction: column;
+
+    width: 100%;
+    height: 100%;
+
+    min-height: 100vh;
+
+    max-height: none;
+
+    border: none;
+
+    border-radius: 0;
+
+    box-shadow: none;
+  }
+
+
+  .login-visual {
+    display: none;
+  }
+
+
+  .login-form-side {
+    padding:
+      40px 24px 24px;
+
+    justify-content: flex-start;
+  }
+
+
+  .login-form-container {
+    max-width: 100%;
+  }
+
+
+  .login-header {
+    text-align: left;
+
+    margin-bottom: 26px;
+  }
+}
+
+
+/* =========================================================
+   SMALL MOBILE
+   ========================================================= */
+
+@media (max-width: 420px) {
+
+  .login-form-side {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+
+  .login-header h1 {
+    font-size: 22px;
+  }
+
+
+  .login-page {
+    padding: 0;
+  }
+}

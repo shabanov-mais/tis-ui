@@ -1,0 +1,115 @@
+.app-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(20, 27, 45, 0.52);
+  backdrop-filter: blur(3px);
+  animation: app-dialog-fade-in 140ms ease-out;
+}
+
+.app-dialog {
+  width: min(100%, 440px);
+  padding: 24px;
+  color: #263247;
+  background: #fff;
+  border: 1px solid rgba(92, 113, 160, 0.16);
+  border-radius: 18px;
+  box-shadow: 0 22px 70px rgba(21, 34, 68, 0.28);
+  animation: app-dialog-pop-in 160ms ease-out;
+}
+
+.app-dialog-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-dialog-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  color: #526fd1;
+  background: #edf1ff;
+  border-radius: 50%;
+  font-size: 17px;
+}
+
+.app-dialog-icon.confirm {
+  color: #bc7b00;
+  background: #fff4d8;
+}
+
+.app-dialog h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.app-dialog p {
+  margin: 18px 0 24px;
+  color: #566176;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.app-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.app-dialog-button {
+  min-width: 94px;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 140ms ease, transform 140ms ease;
+}
+
+.app-dialog-button:hover {
+  transform: translateY(-1px);
+}
+
+.app-dialog-button.primary {
+  color: #fff;
+  background: #5875d6;
+}
+
+.app-dialog-button.primary:hover {
+  background: #4864c3;
+}
+
+.app-dialog-button.secondary {
+  color: #596579;
+  background: #f3f5f9;
+  border-color: #e1e5ed;
+}
+
+.app-dialog-button.secondary:hover {
+  background: #e9edf4;
+}
+
+@keyframes app-dialog-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes app-dialog-pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-dialog-overlay,
+  .app-dialog { animation: none; }
+}

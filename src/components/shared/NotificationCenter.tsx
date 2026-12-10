@@ -1,0 +1,312 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  FaBell,
+  FaCheck,
+  FaEyeSlash,
+  FaTimes,
+  FaTrash,
+} from "react-icons/fa";
+import { notificationsAPI } from "../../services/api";
+import { appConfirm } from "../../services/dialogService";
+import "./NotificationCenter.css";
+
+interface NotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  isRead: boolean;
+}
+
+interface NotificationCenterProps {
+  className?: string;
+}
+
+function NotificationCenter({ className }: NotificationCenterProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
+  const [isClearing, setIsClearing] = useState(false);
+
+  const refreshUnreadCount = useCallback(async () => {
+    try {
+      setUnreadCount(await notificationsAPI.getUnreadCount());
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Bildiriş sayı yüklənmədi.",
+      );
+    }
+  }, []);
+
+  const loadNotifications = useCallback(
+    async (showLoading = true) => {
+      if (showLoading) setIsLoading(true);
+      try {
+        const [items, count] = await Promise.all([
+          notificationsAPI.getAll(unreadOnly),
+          notificationsAPI.getUnreadCount(),
+        ]);
+        setNotifications(items as NotificationItem[]);
+        setUnreadCount(count);
+        setError("");
+      } catch (requestError) {
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Bildirişləri yükləmək mümkün olmadı.",
+        );
+      } finally {
+        if (showLoading) setIsLoading(false);
+      }
+    },
+    [unreadOnly],
+  );
+
+  useEffect(() => {
+    void refreshUnreadCount();
+    const timer = window.setInterval(() => {
+      void refreshUnreadCount();
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [refreshUnreadCount]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    void loadNotifications();
+    const timer = window.setInterval(() => {
+      void loadNotifications(false);
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [isOpen, loadNotifications]);
+
+  const setBusy = (id: string, busy: boolean) => {
+    setBusyIds((current) => {
+      const next = new Set(current);
+      if (busy) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  };
+
+  const toggleReadState = async (notification: NotificationItem) => {
+    setBusy(notification.id, true);
+    setError("");
+    try {
+      const updated = notification.isRead
+        ? await notificationsAPI.markUnread(notification.id)
+        : await notificationsAPI.markRead(notification.id);
+      setNotifications((current) =>
+        unreadOnly && updated.isRead
+          ? current.filter((item) => item.id !== notification.id)
+          : current.map((item) =>
+              item.id === notification.id ? updated : item,
+            ),
+      );
+      setUnreadCount((count) =>
+        Math.max(0, count + (updated.isRead ? -1 : 1)),
+      );
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Bildirişin statusu dəyişdirilmədi.",
+      );
+    } finally {
+      setBusy(notification.id, false);
+    }
+  };
+
+  const deleteNotification = async (notification: NotificationItem) => {
+    setBusy(notification.id, true);
+    setError("");
+    try {
+      await notificationsAPI.delete(notification.id);
+      setNotifications((current) =>
+        current.filter((item) => item.id !== notification.id),
+      );
+      if (!notification.isRead) {
+        setUnreadCount((count) => Math.max(0, count - 1));
+      }
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Bildirişi silmək mümkün olmadı.",
+      );
+    } finally {
+      setBusy(notification.id, false);
+    }
+  };
+
+  const clearAll = async () => {
+    if (!(await appConfirm("Bütün bildirişlər silinsin?"))) {
+      return;
+    }
+
+    setIsClearing(true);
+    setError("");
+    try {
+      await notificationsAPI.clearAll();
+      setNotifications([]);
+      setUnreadCount(0);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Bildirişləri təmizləmək mümkün olmadı.",
+      );
+    } finally {
+      setIsClearing(false);
+    }
+  };
+
+  const formatCreatedAt = (value: string) => {
+    if (!value) return "";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? ""
+      : date.toLocaleString("az-AZ");
+  };
+
+  return (
+    <div className={`notification-center${className ? ` ${className}` : ""}`}>
+      <button
+        type="button"
+        className="notification-bell"
+        onClick={() => setIsOpen((open) => !open)}
+        aria-label={`Bildirişlər${unreadCount > 0 ? `, ${unreadCount} oxunmamış` : ""}`}
+        aria-expanded={isOpen}
+        title="Bildirişlər"
+      >
+        <FaBell />
+        {unreadCount > 0 && (
+          <span className="notification-badge">
+            {unreadCount > 99 ? "99+" : unreadCount}
+          </span>
+        )}
+      </button>
+
+      {isOpen && (
+        <section
+          className="notification-panel"
+          role="dialog"
+          aria-label="Bildirişlər"
+        >
+          <header className="notification-panel-header">
+            <div>
+              <h2>Bildirişlər</h2>
+              <span>{unreadCount} oxunmamış</span>
+            </div>
+            <div className="notification-panel-header-actions">
+              <button
+                type="button"
+                className="notification-clear-all"
+                onClick={clearAll}
+                disabled={isClearing}
+              >
+                <FaTrash />
+                Hamısını sil
+              </button>
+              <button
+                type="button"
+                className="notification-close"
+                onClick={() => setIsOpen(false)}
+                aria-label="Bildirişləri bağla"
+              >
+                <FaTimes />
+              </button>
+            </div>
+          </header>
+
+          <div className="notification-filters">
+            <button
+              type="button"
+              className={!unreadOnly ? "active" : ""}
+              onClick={() => setUnreadOnly(false)}
+            >
+              Hamısı
+            </button>
+            <button
+              type="button"
+              className={unreadOnly ? "active" : ""}
+              onClick={() => setUnreadOnly(true)}
+            >
+              Oxunmamış
+            </button>
+          </div>
+
+          {error && (
+            <p className="notification-error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <div className="notification-list">
+            {isLoading ? (
+              <p className="notification-empty">Yüklənir...</p>
+            ) : notifications.length === 0 ? (
+              <p className="notification-empty">
+                {unreadOnly
+                  ? "Oxunmamış bildiriş yoxdur."
+                  : "Bildiriş yoxdur."}
+              </p>
+            ) : (
+              notifications.map((notification) => (
+                <article
+                  key={notification.id}
+                  className={`notification-item${notification.isRead ? "" : " unread"}`}
+                >
+                  <div className="notification-item-content">
+                    <strong>{notification.title}</strong>
+                    <p>{notification.message}</p>
+                    <time dateTime={notification.createdAt}>
+                      {formatCreatedAt(notification.createdAt)}
+                    </time>
+                  </div>
+                  <div className="notification-item-actions">
+                    <button
+                      type="button"
+                      onClick={() => toggleReadState(notification)}
+                      disabled={busyIds.has(notification.id)}
+                      title={
+                        notification.isRead
+                          ? "Oxunmamış et"
+                          : "Oxunmuş et"
+                      }
+                      aria-label={
+                        notification.isRead
+                          ? "Oxunmamış et"
+                          : "Oxunmuş et"
+                      }
+                    >
+                      {notification.isRead ? <FaEyeSlash /> : <FaCheck />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteNotification(notification)}
+                      disabled={busyIds.has(notification.id)}
+                      title="Sil"
+                      aria-label="Bildirişi sil"
+                    >
+                      <FaTrash />
+                    </button>
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+export default NotificationCenter;

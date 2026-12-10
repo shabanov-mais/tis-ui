@@ -1,0 +1,245 @@
+/* ============================================
+   ELAN BİLDİRİSİ — TAM EKRAN BLOK MODAL
+   ============================================ */
+
+.elan-bildirisi-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(5px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ELAN QUTUSU */
+.elan-bildirisi-box {
+  width: 480px;
+  max-width: 90vw;
+  background: linear-gradient(180deg, #0d2137 0%, #0f1923 100%);
+  border: 1px solid rgba(78, 205, 196, 0.3);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.6),
+    0 0 40px rgba(78, 205, 196, 0.08);
+  display: flex;
+  flex-direction: column;
+}
+
+/* BAŞLIQ */
+.elan-bildirisi-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 22px;
+  background: rgba(78, 205, 196, 0.08);
+  border-bottom: 1px solid rgba(78, 205, 196, 0.15);
+}
+
+.elan-bildirisi-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.elan-bildirisi-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(78, 205, 196, 0.15);
+  border: 1px solid rgba(78, 205, 196, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.elan-bildirisi-ikon {
+  font-size: 20px;
+  color: #4ecdc4;
+  animation: bellRing 1s ease-in-out infinite alternate;
+}
+
+@keyframes bellRing {
+  0% { transform: rotate(-10deg); }
+  100% { transform: rotate(10deg); }
+}
+
+.elan-bildirisi-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #4ecdc4;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  display: block;
+}
+
+.elan-bildirisi-gonderen {
+  font-size: 13px;
+  color: #8bb8b5;
+  margin: 2px 0 0;
+}
+
+.elan-bildirisi-say {
+  margin-left: auto;
+  font-size: 12px;
+  color: #8bb8b5;
+  background: rgba(78, 205, 196, 0.1);
+  padding: 3px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(78, 205, 196, 0.25);
+  flex-shrink: 0;
+}
+
+/* İÇƏRİK */
+.elan-bildirisi-body {
+  padding: 25px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.elan-bildirisi-baslig {
+  margin: 0;
+  color: #e8f4f3;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.elan-bildirisi-metn {
+  margin: 0;
+  color: #8bb8b5;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.elan-bildirisi-tarix {
+  font-size: 11px;
+  color: rgba(139, 184, 181, 0.4);
+}
+
+/* XƏBƏRDARLIQ */
+.elan-bildirisi-xeberdarlig {
+  margin: 0 22px;
+  background: rgba(255, 193, 7, 0.08);
+  border: 1px solid rgba(255, 193, 7, 0.25);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 12px;
+  color: #f0b429;
+  font-weight: 500;
+}
+
+/* NAVİQASİYA */
+.elan-nav {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 15px 22px 0;
+}
+
+.elan-nav-nokta {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(78, 205, 196, 0.2);
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.elan-nav-nokta.aktiv {
+  background: #4ecdc4;
+  transform: scale(1.2);
+  width: 20px;
+  border-radius: 4px;
+}
+
+/* FOOTER */
+.elan-bildirisi-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 22px;
+  background: rgba(255, 255, 255, 0.02);
+  border-top: 1px solid rgba(78, 205, 196, 0.1);
+  gap: 10px;
+}
+
+.elan-bildirisi-footer-right {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-left: auto;
+}
+
+/* DÜYMƏ — Oxudum, bağla (köhnə funksionallıq) */
+.elan-oxudum-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  background: rgba(78, 205, 196, 0.12);
+  color: #4ecdc4;
+  border: 1px solid rgba(78, 205, 196, 0.35);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  transition: all 0.2s;
+}
+
+.elan-oxudum-btn:hover {
+  background: rgba(78, 205, 196, 0.22);
+  border-color: rgba(78, 205, 196, 0.55);
+  color: #6ee7de;
+}
+
+.elan-oxudum-btn:active {
+  transform: translateY(1px);
+}
+
+/* Köhnə class-lar (əgər başqa yerdə istifadə olunursa) */
+.elan-hamisi-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  background: rgba(40, 167, 69, 0.1);
+  color: #5dd87a;
+  border: 1px solid rgba(40, 167, 69, 0.25);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: all 0.3s;
+}
+
+.elan-hamisi-btn:hover {
+  background: rgba(40, 167, 69, 0.2);
+  border-color: rgba(40, 167, 69, 0.4);
+}
+
+.elan-novbeti-btn {
+  padding: 8px 16px;
+  background: rgba(78, 205, 196, 0.08);
+  color: #4ecdc4;
+  border: 1px solid rgba(78, 205, 196, 0.2);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: all 0.3s;
+}
+
+.elan-novbeti-btn:hover {
+  background: rgba(78, 205, 196, 0.15);
+  border-color: rgba(78, 205, 196, 0.4);
+}
