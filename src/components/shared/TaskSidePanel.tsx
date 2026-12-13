@@ -3,8 +3,8 @@ import {
   canDelegateTaskTo,
   usersAPI,
   mapUserDto,
-  bolmelerAPI,
-  mapBolmeDto,
+  departmentsAPI,
+  mapDepartmentDto,
   tasksAPI,
   formatApiDateTime,
   getRoleDisplayName,
@@ -27,8 +27,8 @@ import {
 } from "react-icons/fa";
 import type {
   NewTask,
-  ShexsStatus,
-  Mesaj,
+  AssigneeStatus,
+  TaskComment,
   SubTask,
 } from "../TaskModal/TaskModal";
 import { appAlert, appConfirm } from "../../services/dialogService";
@@ -37,14 +37,14 @@ import "./TaskSidePanel.css";
 interface User {
   id?: string;
   login: string;
-  parol: string;
-  rol: string;
-  adSoyad: string;
+  password: string;
+  role: string;
+  fullName: string;
   companyId?: string;
-  bolmeId?: string;
-  rutbe?: string;
-  rutbeHerbidir?: boolean;
-  rutbeIyerarxiyaSirasi?: number;
+  departmentId?: string;
+  rank?: string;
+  isMilitaryRank?: boolean;
+  rankHierarchyOrder?: number;
 }
 
 interface TaskSidePanelProps {
@@ -60,8 +60,8 @@ interface TaskSidePanelProps {
 }
 
 function getMyStatus(task: NewTask, login: string): string {
-  const people = Array.isArray(task.secilmisShexsler)
-    ? task.secilmisShexsler
+  const people = Array.isArray(task.assignees)
+    ? task.assignees
     : [];
 
   const s = people.find(
@@ -73,8 +73,8 @@ function getMyStatus(task: NewTask, login: string): string {
 
 function mapCommentToMessage(
   comment: any,
-  fallback: Mesaj,
-): Mesaj {
+  fallback: TaskComment,
+): TaskComment {
   const fileName =
     comment.fileName ||
     comment.FileName;
@@ -86,30 +86,30 @@ function mapCommentToMessage(
       fallback.id
     ).toString(),
 
-    yazanLogin:
+    authorLogin:
       comment.authorLogin ||
       comment.AuthorLogin ||
-      fallback.yazanLogin,
+      fallback.authorLogin,
 
-    yazanAd:
+    authorName:
       comment.authorName ||
       comment.AuthorName ||
-      fallback.yazanAd,
+      fallback.authorName,
 
-    metn:
+    text:
       comment.text ||
       comment.Text ||
-      fallback.metn,
+      fallback.text,
 
-    tarix:
+    createdAt:
       comment.createdAt ||
       comment.CreatedAt
         ? formatApiDateTime(
             comment.createdAt || comment.CreatedAt,
           )
-        : fallback.tarix,
+        : fallback.createdAt,
 
-    fayl: fileName
+    file: fileName
       ? {
           name: fileName,
           size: Number(
@@ -126,7 +126,7 @@ function mapCommentToMessage(
             comment.Base64Data ||
             "",
         }
-      : fallback.fayl,
+      : fallback.file,
     replyToCommentId:
       comment.replyToCommentId ||
       comment.ReplyToCommentId ||
@@ -139,15 +139,15 @@ function mapCommentToMessage(
       comment.replyToText ||
       comment.ReplyToText ||
       undefined,
-    oxuyanlar:
+    readBy:
       comment.readBy ||
       comment.ReadBy ||
-      fallback.oxuyanlar ||
+      fallback.readBy ||
       [],
-    silinib:
+    isDeleted:
       comment.isDeleted ??
       comment.IsDeleted ??
-      fallback.silinib ??
+      fallback.isDeleted ??
       false,
   };
 }
@@ -166,18 +166,18 @@ function TaskSidePanel({
     useState(false);
 
   const [taskName, setTaskName] =
-    useState(task.tapsirigAdi);
+    useState(task.title);
 
   const [deadline, setDeadline] =
     useState(task.deadline);
 
-  const [qeyd, setQeyd] =
-    useState(task.qeyd);
+  const [note, setNote] =
+    useState(task.note);
 
-  const [mesaj, setMesaj] =
+  const [commentText, setCommentText] =
     useState("");
 
-  const [yeniSubTask, setYeniSubTask] =
+  const [newSubTaskTitle, setNewSubTaskTitle] =
     useState("");
 
   const [
@@ -211,9 +211,9 @@ function TaskSidePanel({
   const [allUsers, setAllUsers] =
     useState<User[]>([]);
 
-  const [bolmeler, setBolmeler] =
+  const [departments, setDepartments] =
     useState<
-      { id: string; ad: string }[]
+      { id: string; name: string }[]
     >([]);
 
   const [
@@ -222,21 +222,21 @@ function TaskSidePanel({
   ] = useState<string | null>(null);
 
   const [replyingTo, setReplyingTo] =
-    useState<Mesaj | null>(null);
+    useState<TaskComment | null>(null);
 
-  const [icraModal, setIcraModal] =
+  const [isExecutionModalOpen, setIsExecutionModalOpen] =
     useState(false);
 
   const [
-    icraModalTip,
-    setIcraModalTip,
+    executionModalMode,
+    setExecutionModalMode,
   ] = useState<
     "icra" | "tamamla"
   >("icra");
 
   const [
-    icraFayl,
-    setIcraFayl,
+    executionFile,
+    setExecutionFile,
   ] = useState<{
     name: string;
     size: number;
@@ -244,7 +244,7 @@ function TaskSidePanel({
     base64: string;
   } | null>(null);
 
-  const icraFileRef =
+  const executionFileRef =
     useRef<HTMLInputElement>(null);
 
   const messagesEndRef =
@@ -260,37 +260,37 @@ function TaskSidePanel({
     useRef<HTMLInputElement>(null);
 
   const isOwner =
-    task.verenLogin ===
+    task.creatorLogin ===
     currentUser.login;
 
   const people = Array.isArray(
-    task.secilmisShexsler,
+    task.assignees,
   )
-    ? task.secilmisShexsler
+    ? task.assignees
     : [];
 
   const subs = Array.isArray(
-    task.altTapsiriglar,
+    task.subTasks,
   )
-    ? task.altTapsiriglar
+    ? task.subTasks
     : [];
 
   const getSubTaskAssignees = (
     sub: SubTask,
-  ) => Array.isArray(sub.icracilar)
-    ? sub.icracilar
-    : sub.icraciId
+  ) => Array.isArray(sub.assignees)
+    ? sub.assignees
+    : sub.assigneeId
       ? [{
-          id: sub.icraciId,
-          ad: sub.icraciAd || "",
-          login: sub.icraciLogin || "",
+          id: sub.assigneeId,
+          name: sub.assigneeName || "",
+          login: sub.assigneeLogin || "",
         }]
       : [];
 
   const getSubTaskAssigneeInitials = (sub: SubTask) =>
     getSubTaskAssignees(sub)
-      .map(({ ad }) => {
-        const parts = ad.trim().split(/\s+/).filter(Boolean);
+      .map(({ name }) => {
+        const parts = name.trim().split(/\s+/).filter(Boolean);
         if (parts.length === 0) return "";
 
         const first = Array.from(parts[0])[0];
@@ -307,34 +307,39 @@ function TaskSidePanel({
       .join(", ");
 
   const getSubTaskAssigneeNames = (sub: SubTask) =>
-    getSubTaskAssignees(sub).map((assignee) => assignee.ad).join(", ");
+    getSubTaskAssignees(sub).map((assignee) => assignee.name).join(", ");
 
   const getSubTaskAssigneeIds = (
     sub: SubTask,
   ) => subTaskAssigneeSelection[sub.id] ??
     getSubTaskAssignees(sub).map(assignee => assignee.id);
 
-  const isIcraci =
+  const isAssignee =
     people.some(
       (s) =>
         s.login ===
           currentUser.login &&
-        !s.melumat,
+        !s.isInformational,
     );
 
-  const isNezaretci =
+  const isObserver =
     people.some(
       (s) =>
         s.login ===
           currentUser.login &&
-        (s as any).nezaretci,
+        (s as any).isObserver,
     );
 
+  // Admin roles delegate by administrative rank; an Employee assignee with a
+  // military rank also sees the panel — canDelegateTaskTo then filters the
+  // targets to lower-ranked colleagues in the same department.
   const isDelegationMode =
     !isOwner &&
-    !isNezaretci &&
-    isIcraci &&
-    ["SuperAdmin", "Admin", "BolmeAdmin"].includes(currentUser.rol);
+    !isObserver &&
+    isAssignee &&
+    (["SuperAdmin", "Admin", "DepartmentAdmin"].includes(currentUser.role) ||
+      (currentUser.role === "Employee" &&
+        currentUser.isMilitaryRank === true));
 
   const myStatus =
     getMyStatus(
@@ -342,12 +347,12 @@ function TaskSidePanel({
       currentUser.login,
     );
   const canSubmitTaskCompletion =
-    !task.tamamlanib &&
+    !task.isCompleted &&
     ["NotSubmitted", "Returned", "Approved"].includes(
       task.completionApprovalStatus || "NotSubmitted",
     );
   const canMarkTaskComplete =
-    !task.tamamlanib &&
+    !task.isCompleted &&
     (myStatus !== "tamamlandi" || canSubmitTaskCompletion);
 
   /* =========================================================
@@ -391,15 +396,15 @@ function TaskSidePanel({
 
   useEffect(() => {
   setTaskName(
-    task.tapsirigAdi,
+    task.title,
   );
 
   setDeadline(
     task.deadline,
   );
 
-  setQeyd(
-    task.qeyd,
+  setNote(
+    task.note,
   );
 
   const currentLogin =
@@ -407,9 +412,9 @@ function TaskSidePanel({
 
   const oldTaskUnread =
     Array.isArray(
-      task.oxumamislar,
+      task.unreadByLogins,
     )
-      ? task.oxumamislar
+      ? task.unreadByLogins
       : [];
 
   const updatedTaskUnread =
@@ -435,9 +440,9 @@ function TaskSidePanel({
    */
   const oldSubs =
     Array.isArray(
-      task.altTapsiriglar,
+      task.subTasks,
     )
-      ? task.altTapsiriglar
+      ? task.subTasks
       : [];
 
   let subUnreadChanged =
@@ -448,9 +453,9 @@ function TaskSidePanel({
       (sub: any) => {
         const unread =
           Array.isArray(
-            sub?.oxumamislar,
+            sub?.unreadByLogins,
           )
-            ? sub.oxumamislar
+            ? sub.unreadByLogins
             : [];
 
         if (
@@ -467,7 +472,7 @@ function TaskSidePanel({
         return {
           ...sub,
 
-          oxumamislar:
+          unreadByLogins:
             unread.filter(
               (login: string) =>
                 login !==
@@ -493,13 +498,13 @@ function TaskSidePanel({
       NewTask = {
         ...task,
 
-        oxumamislar:
+        unreadByLogins:
           updatedTaskUnread,
 
-        altTapsiriglar:
+        subTasks:
           updatedSubs,
 
-        yeniMesaj:
+        hasNewMessage:
           false,
       };
 
@@ -537,23 +542,23 @@ function TaskSidePanel({
     messagesEndRef.current?.scrollIntoView({
       behavior: "smooth",
     });
-  }, [task.mesajlar]);
+  }, [task.comments]);
 
   /* =========================================================
      BÖLMƏLƏR
      ========================================================= */
 
   useEffect(() => {
-    bolmelerAPI
+    departmentsAPI
       .getAll()
       .then((data: any[]) => {
-        setBolmeler(
+        setDepartments(
           (data || [])
-            .map(mapBolmeDto)
+            .map(mapDepartmentDto)
             .map(
               (b: any) => ({
                 id: b.id,
-                ad: b.ad,
+                name: b.name,
               }),
             ),
         );
@@ -610,7 +615,7 @@ function TaskSidePanel({
       (u) => {
         if (
           u.login ===
-          task.verenLogin
+          task.creatorLogin
         ) {
           return false;
         }
@@ -628,7 +633,7 @@ function TaskSidePanel({
           return true;
         }
 
-        return u.adSoyad
+        return u.fullName
           .toLocaleLowerCase(
             "az-AZ",
           )
@@ -649,11 +654,11 @@ function TaskSidePanel({
       if (
         taskName.trim() &&
         taskName !==
-          task.tapsirigAdi
+          task.title
       ) {
         onUpdateTask({
           ...task,
-          tapsirigAdi:
+          title:
             taskName.trim(),
         });
       }
@@ -682,15 +687,15 @@ function TaskSidePanel({
      QEYD
      ========================================================= */
 
-  const handleQeydSave =
+  const handleNoteSave =
     () => {
       if (
-        qeyd !==
-        task.qeyd
+        note !==
+        task.note
       ) {
         onUpdateTask({
           ...task,
-          qeyd,
+          note,
         });
       }
     };
@@ -699,15 +704,15 @@ function TaskSidePanel({
      TƏCİLİ
      ========================================================= */
 
-  const handleTeciliToggle =
+  const handleUrgentToggle =
     () => {
       if (!isOwner)
         return;
 
       onUpdateTask({
         ...task,
-        tecili:
-          !task.tecili,
+        isUrgent:
+          !task.isUrgent,
       });
     };
 
@@ -717,7 +722,7 @@ function TaskSidePanel({
 
   const handleComplete =
     async () => {
-      if (isOwner || !isIcraci || task.completionApprovalStatus === "AwaitingApproval" || task.completionApprovalStatus === "Approved")
+      if (isOwner || !isAssignee || task.completionApprovalStatus === "AwaitingApproval" || task.completionApprovalStatus === "Approved")
         return;
       try {
         const updated = await tasksAPI.submitCompletion(task.id);
@@ -731,18 +736,18 @@ function TaskSidePanel({
      İCRAÇI ƏLAVƏ / SİL
      ========================================================= */
 
-  const toggleIcraci =
+  const toggleAssignee =
     (user: User) => {
       if (
         !isOwner &&
-        !isNezaretci
+        !isObserver
       ) {
         return;
       }
 
       if (
         user.login ===
-        task.verenLogin
+        task.creatorLogin
       ) {
         return;
       }
@@ -755,7 +760,7 @@ function TaskSidePanel({
         );
 
       let updated:
-        ShexsStatus[];
+        AssigneeStatus[];
 
       if (exists) {
         updated =
@@ -772,9 +777,9 @@ function TaskSidePanel({
             id: user.id,
             login:
               user.login,
-            adSoyad:
-              user.adSoyad,
-            icraEdilib:
+            fullName:
+              user.fullName,
+            isCompleted:
               false,
           },
         ];
@@ -782,7 +787,7 @@ function TaskSidePanel({
 
       onUpdateTask({
         ...task,
-        secilmisShexsler:
+        assignees:
           updated,
       });
     };
@@ -861,7 +866,7 @@ function TaskSidePanel({
               const isSelected = Boolean(
                 user.id && delegationTargetIds.includes(user.id),
               );
-              const departmentName = getBolmeName(user.bolmeId);
+              const departmentName = getDepartmentName(user.departmentId);
 
               return (
                 <div
@@ -870,15 +875,15 @@ function TaskSidePanel({
                   onClick={() => toggleDelegationTarget(user)}
                 >
                   <div className="tsp-user-card-sm-avatar">
-                    {user.adSoyad.charAt(0).toUpperCase()}
+                    {user.fullName.charAt(0).toUpperCase()}
                   </div>
                   <div className="tsp-user-card-sm-info">
                     <span className="tsp-user-card-sm-name">
-                      {user.adSoyad}
+                      {user.fullName}
                     </span>
                     <span className="tsp-user-card-sm-meta">
-                      {getRoleDisplayName(user.rol)}
-                      {user.rutbe ? ` • ${user.rutbe}` : ""}
+                      {getRoleDisplayName(user.role)}
+                      {user.rank ? ` • ${user.rank}` : ""}
                       {departmentName ? ` • ${departmentName}` : ""}
                     </span>
                   </div>
@@ -921,7 +926,7 @@ function TaskSidePanel({
      İCRA FAYLI
      ========================================================= */
 
-  const handleIcraFileSelect =
+  const handleExecutionFileSelect =
     async (
       e: React.ChangeEvent<HTMLInputElement>,
     ) => {
@@ -959,7 +964,7 @@ function TaskSidePanel({
           },
         );
 
-      setIcraFayl({
+      setExecutionFile({
         name:
           file.name,
         size:
@@ -977,19 +982,19 @@ function TaskSidePanel({
      İCRA / TAMAMLA TƏSDİQİ
      ========================================================= */
 
-  const handleIcraTesdiq =
+  const handleConfirmExecution =
     async () => {
-      const yeniStatus:
+      const nextStatus:
         | "gozlenir"
         | "icrada"
         | "tamamlandi" =
-        icraModalTip ===
+        executionModalMode ===
         "tamamla"
           ? "tamamlandi"
           : "icrada";
 
-      const updatedShexsler:
-        ShexsStatus[] =
+      const updatedAssignees:
+        AssigneeStatus[] =
         people.map(
           (s) =>
             s.login ===
@@ -997,62 +1002,62 @@ function TaskSidePanel({
               ? {
                   ...s,
                   status:
-                    yeniStatus,
+                    nextStatus,
                 }
               : s,
         );
       const currentUserAssignee =
-        updatedShexsler.find(
+        updatedAssignees.find(
           (person) =>
             person.login === currentUser.login,
         );
       const activeCurrentAssignee =
-        task.hazirkiIcracilar?.find((person) =>
-          updatedShexsler.some(
+        task.currentAssignees?.find((person) =>
+          updatedAssignees.some(
             (updatedPerson) =>
               updatedPerson.login === person.login &&
               updatedPerson.status === "icrada",
           ),
         ) ||
-        updatedShexsler.find(
+        updatedAssignees.find(
           (person) => person.status === "icrada",
         );
       const nextCurrentAssignee =
-        yeniStatus === "icrada"
+        nextStatus === "icrada"
           ? currentUserAssignee
           : activeCurrentAssignee;
 
-      let updatedFayllar =
+      let updatedFiles =
         [
-          ...(task.fayllar ||
+          ...(task.files ||
             []),
         ];
 
-      if (icraFayl) {
-        updatedFayllar =
+      if (executionFile) {
+        updatedFiles =
           [
-            ...updatedFayllar,
-            icraFayl,
+            ...updatedFiles,
+            executionFile,
           ];
       }
 
-      const statusMetn =
-        yeniStatus ===
+      const statusText =
+        nextStatus ===
         "icrada"
-          ? `✅ ${currentUser.adSoyad} tapşırığı icraya götürdü`
-          : `✅✅ ${currentUser.adSoyad} tapşırığı tamamlanma üçün təqdim etdi`;
+          ? `✅ ${currentUser.fullName} tapşırığı icraya götürdü`
+          : `✅✅ ${currentUser.fullName} tapşırığı tamamlanma üçün təqdim etdi`;
 
       const statusMsg:
-        Mesaj = {
+        TaskComment = {
           id:
             Date.now().toString(),
-          yazanLogin:
+          authorLogin:
             currentUser.login,
-          yazanAd:
-            currentUser.adSoyad,
-          metn:
-            statusMetn,
-          tarix:
+          authorName:
+            currentUser.fullName,
+          text:
+            statusText,
+          createdAt:
             new Date().toLocaleString(
               "az-AZ",
             ),
@@ -1060,38 +1065,38 @@ function TaskSidePanel({
 
       onUpdateTask({
         ...task,
-        secilmisShexsler:
-          updatedShexsler,
-        hazirkiIcracilar:
+        assignees:
+          updatedAssignees,
+        currentAssignees:
           nextCurrentAssignee
             ? [nextCurrentAssignee]
-            : task.hazirkiIcracilar,
-        fayllar:
-          updatedFayllar,
-        mesajlar:
+            : task.currentAssignees,
+        files:
+          updatedFiles,
+        comments:
           [
-            ...(task.mesajlar ||
+            ...(task.comments ||
               []),
             statusMsg,
           ],
       });
 
       const backendStatus =
-        yeniStatus ===
+        nextStatus ===
         "icrada"
           ? 1
           : 2;
 
       try {
         await tasksAPI.updateStatus(task.id, backendStatus as any);
-        if (yeniStatus === "tamamlandi") {
+        if (nextStatus === "tamamlandi") {
           const submittedTask = await tasksAPI.submitCompletion(task.id);
           onUpdateTask({
             ...task,
-            secilmisShexsler: updatedShexsler,
-            hazirkiIcracilar: nextCurrentAssignee ? [nextCurrentAssignee] : task.hazirkiIcracilar,
-            fayllar: updatedFayllar,
-            mesajlar: [...(task.mesajlar || []), statusMsg],
+            assignees: updatedAssignees,
+            currentAssignees: nextCurrentAssignee ? [nextCurrentAssignee] : task.currentAssignees,
+            files: updatedFiles,
+            comments: [...(task.comments || []), statusMsg],
             completionApprovalStatus: submittedTask.completionApprovalStatus,
             completionSubmittedById: submittedTask.completionSubmittedById,
             completionSubmittedAt: submittedTask.completionSubmittedAt,
@@ -1107,15 +1112,15 @@ function TaskSidePanel({
       tasksAPI
         .addComment(
           task.id,
-          statusMetn,
+          statusText,
         )
         .catch(() => {});
 
-      setIcraModal(
+      setIsExecutionModalOpen(
         false,
       );
 
-      setIcraFayl(
+      setExecutionFile(
         null,
       );
     };
@@ -1164,9 +1169,9 @@ function TaskSidePanel({
 
       onUpdateTask({
         ...task,
-        fayllar:
+        files:
           [
-            ...(task.fayllar ||
+            ...(task.files ||
               []),
             {
               name:
@@ -1188,9 +1193,9 @@ function TaskSidePanel({
     (index: number) => {
       onUpdateTask({
         ...task,
-        fayllar:
+        files:
           (
-            task.fayllar ||
+            task.files ||
             []
           ).filter(
             (_, i) =>
@@ -1206,7 +1211,7 @@ function TaskSidePanel({
   const handleSendMessage =
     async () => {
       if (
-        !mesaj.trim()
+        !commentText.trim()
       )
         return;
 
@@ -1215,7 +1220,7 @@ function TaskSidePanel({
       ) {
         const updated =
           (
-            task.mesajlar ||
+            task.comments ||
             []
           ).map(
             (m) =>
@@ -1223,9 +1228,9 @@ function TaskSidePanel({
               editingMsgId
                 ? {
                     ...m,
-                    metn:
-                      mesaj.trim(),
-                    redakte:
+                    text:
+                      commentText.trim(),
+                    isEdited:
                       true,
                   }
                 : m,
@@ -1233,7 +1238,7 @@ function TaskSidePanel({
 
         onUpdateTask({
           ...task,
-          mesajlar:
+          comments:
             updated,
         });
 
@@ -1241,7 +1246,7 @@ function TaskSidePanel({
           null,
         );
 
-        setMesaj(
+        setCommentText(
           "",
         );
 
@@ -1249,32 +1254,32 @@ function TaskSidePanel({
       }
 
       const newMsg:
-        Mesaj = {
+        TaskComment = {
           id:
             Date.now().toString(),
-          yazanLogin:
+          authorLogin:
             currentUser.login,
-          yazanAd:
-            currentUser.adSoyad,
-          metn:
-            mesaj.trim(),
-          tarix:
+          authorName:
+            currentUser.fullName,
+          text:
+            commentText.trim(),
+          createdAt:
             new Date().toLocaleString(
               "az-AZ",
             ),
           replyToCommentId:
             replyingTo?.id,
           replyToAuthorName:
-            replyingTo?.yazanAd,
+            replyingTo?.authorName,
           replyToText:
-            replyingTo?.metn,
+            replyingTo?.text,
         };
 
       try {
         const result =
           await tasksAPI.addComment(
             task.id,
-            mesaj.trim(),
+            commentText.trim(),
             undefined,
             replyingTo?.id,
           );
@@ -1285,9 +1290,9 @@ function TaskSidePanel({
             newMsg,
           );
 
-        const istirakcilar =
+        const participants =
           [
-            task.verenLogin,
+            task.creatorLogin,
             ...people.map(
               (s) =>
                 s.login,
@@ -1300,19 +1305,19 @@ function TaskSidePanel({
 
         onUpdateTask({
           ...task,
-          mesajlar:
+          comments:
             [
-              ...(task.mesajlar ||
+              ...(task.comments ||
                 []),
               savedMessage,
             ],
-          yeniMesaj:
+          hasNewMessage:
             true,
-          oxumamislar:
-            istirakcilar,
+          unreadByLogins:
+            participants,
         });
 
-        setMesaj(
+        setCommentText(
           "",
         );
         setReplyingTo(null);
@@ -1328,14 +1333,14 @@ function TaskSidePanel({
     };
 
   const handleStartEdit =
-    (m: Mesaj) => {
+    (m: TaskComment) => {
       setReplyingTo(null);
       setEditingMsgId(
         m.id,
       );
 
-      setMesaj(
-        m.metn,
+      setCommentText(
+        m.text,
       );
 
       setTimeout(
@@ -1346,10 +1351,10 @@ function TaskSidePanel({
     };
 
   const handleReplyToMessage =
-    (m: Mesaj) => {
+    (m: TaskComment) => {
       setEditingMsgId(null);
       setReplyingTo(m);
-      setMesaj("");
+      setCommentText("");
       setTimeout(
         () => msgInputRef.current?.focus(),
         50,
@@ -1357,7 +1362,7 @@ function TaskSidePanel({
     };
 
   const handleDeleteMessage =
-    async (message: Mesaj) => {
+    async (message: TaskComment) => {
       if (!(await appConfirm("Bu mesajı silmək istəyirsiniz?")))
         return;
 
@@ -1365,9 +1370,9 @@ function TaskSidePanel({
         await tasksAPI.deleteComment(task.id, message.id);
         onUpdateTask({
           ...task,
-          mesajlar: (task.mesajlar || []).map((item) =>
+          comments: (task.comments || []).map((item) =>
             item.id === message.id
-              ? { ...item, metn: "", fayl: undefined, silinib: true }
+              ? { ...item, text: "", file: undefined, isDeleted: true }
               : item,
           ),
         });
@@ -1386,7 +1391,7 @@ function TaskSidePanel({
         null,
       );
 
-      setMesaj(
+      setCommentText(
         "",
       );
     };
@@ -1446,20 +1451,20 @@ function TaskSidePanel({
           );
 
         const fallback:
-          Mesaj = {
+          TaskComment = {
             id:
               Date.now().toString(),
-            yazanLogin:
+            authorLogin:
               currentUser.login,
-            yazanAd:
-              currentUser.adSoyad,
-            metn:
+            authorName:
+              currentUser.fullName,
+            text:
               `📎 ${file.name}`,
-            tarix:
+            createdAt:
               new Date().toLocaleString(
                 "az-AZ",
               ),
-            fayl:
+            file:
               {
                 name:
                   file.name,
@@ -1474,7 +1479,7 @@ function TaskSidePanel({
         const result =
           await tasksAPI.addComment(
             task.id,
-            fallback.metn,
+            fallback.text,
             {
               fileName:
                 file.name,
@@ -1497,17 +1502,17 @@ function TaskSidePanel({
 
         onUpdateTask({
           ...task,
-          mesajlar:
+          comments:
             [
-              ...(task.mesajlar ||
+              ...(task.comments ||
                 []),
               savedMessage,
             ],
-          yeniMesaj:
+          hasNewMessage:
             true,
-          oxumamislar:
+          unreadByLogins:
             [
-              task.verenLogin,
+              task.creatorLogin,
               ...people.map(
                 (s) =>
                   s.login,
@@ -1544,13 +1549,13 @@ function TaskSidePanel({
       if (
         e.key ===
           "Enter" &&
-        yeniSubTask.trim()
+        newSubTaskTitle.trim()
       ) {
         try {
           const result =
             await tasksAPI.addSubTask(
               task.id,
-              yeniSubTask.trim(),
+              newSubTaskTitle.trim(),
             );
 
           const newSub:
@@ -1558,23 +1563,23 @@ function TaskSidePanel({
               id:
                 result.id ||
                 result.Id,
-              ad:
+              title:
                 result.title ||
                 result.Title,
-              tamamlanib:
+              isCompleted:
                 false,
             };
 
           onUpdateTask({
             ...task,
-            altTapsiriglar:
+            subTasks:
               [
                 ...subs,
                 newSub,
               ],
           });
 
-          setYeniSubTask(
+          setNewSubTaskTitle(
             "",
           );
         } catch (
@@ -1599,9 +1604,9 @@ function TaskSidePanel({
     people.some(
       (person) =>
         person.login === currentUser.login &&
-        !(person as any).melumat,
+        !(person as any).isInformational,
     ) &&
-    !sub.tamamlanib &&
+    !sub.isCompleted &&
     sub.approvalStatus !== "AwaitingApproval" &&
     sub.approvalStatus !== "Approved";
 
@@ -1611,14 +1616,14 @@ function TaskSidePanel({
     people.some(
       (person) =>
         person.login === currentUser.login &&
-        !(person as any).melumat,
+        !(person as any).isInformational,
     ) &&
     Boolean(
       currentUser.id &&
         sub.submittedById &&
         sub.submittedById.toLowerCase() === currentUser.id.toLowerCase(),
     ) &&
-    !sub.tamamlanib &&
+    !sub.isCompleted &&
     sub.approvalStatus === "AwaitingApproval";
 
   const canReviewSubTask = (sub: SubTask) =>
@@ -1634,16 +1639,16 @@ function TaskSidePanel({
       : people.length > 0
         ? [{
             fromUserId: "creator",
-            fromName: task.veren,
-            fromLogin: task.verenLogin,
+            fromName: task.creatorName,
+            fromLogin: task.creatorLogin,
             assignedAt: "",
             recipients: people.map((person) => ({
               userId: person.id || person.login,
-              fullName: person.adSoyad,
+              fullName: person.fullName,
               login: person.login,
-              position: person.vezife,
-              rank: person.rutbe,
-              isInformationOnly: Boolean(person.melumat),
+              position: person.position,
+              rank: person.rank,
+              isInformationOnly: Boolean(person.isInformational),
             })),
           }]
         : [];
@@ -1787,7 +1792,7 @@ function TaskSidePanel({
         const updatedTask:
           NewTask = {
             ...task,
-            altTapsiriglar:
+            subTasks:
               updatedSubs,
           };
 
@@ -1822,7 +1827,7 @@ function TaskSidePanel({
         item.id === subId
           ? {
               ...item,
-              tamamlanib:
+              isCompleted:
                 result.isCompleted ??
                 result.IsCompleted ??
                 false,
@@ -1850,15 +1855,15 @@ function TaskSidePanel({
                 result.reviewedAt ||
                 result.ReviewedAt ||
                 undefined,
-              tamamlayanId:
+              completedById:
                 result.completedById ||
                 result.CompletedById ||
                 undefined,
-              tamamlayanAd:
+              completedByName:
                 result.completedByName ||
                 result.CompletedByName ||
                 undefined,
-              tamamlayanLogin:
+              completedByLogin:
                 result.completedByLogin ||
                 result.CompletedByLogin ||
                 undefined,
@@ -1868,7 +1873,7 @@ function TaskSidePanel({
 
       onUpdateTask({
         ...task,
-        altTapsiriglar: updatedSubs,
+        subTasks: updatedSubs,
       });
     } catch (error) {
       void appAlert(
@@ -1896,7 +1901,7 @@ function TaskSidePanel({
         item.id === subId
           ? {
               ...item,
-              tamamlanib:
+              isCompleted:
                 result.isCompleted ??
                 result.IsCompleted ??
                 approve,
@@ -1916,15 +1921,15 @@ function TaskSidePanel({
                 result.reviewedAt ||
                 result.ReviewedAt ||
                 new Date().toISOString(),
-              tamamlayanId:
+              completedById:
                 result.completedById ||
                 result.CompletedById ||
                 undefined,
-              tamamlayanAd:
+              completedByName:
                 result.completedByName ||
                 result.CompletedByName ||
                 undefined,
-              tamamlayanLogin:
+              completedByLogin:
                 result.completedByLogin ||
                 result.CompletedByLogin ||
                 undefined,
@@ -1933,7 +1938,7 @@ function TaskSidePanel({
       );
       onUpdateTask({
         ...task,
-        altTapsiriglar: updatedSubs,
+        subTasks: updatedSubs,
       });
     } catch (error) {
       void appAlert(
@@ -1960,7 +1965,7 @@ function TaskSidePanel({
 
         onUpdateTask({
           ...task,
-          altTapsiriglar:
+          subTasks:
             subs.filter(
               (s) =>
                 s.id !==
@@ -2006,14 +2011,14 @@ function TaskSidePanel({
             .map((id) =>
               people.find((person) => person.id === id),
             )
-            .filter((person): person is ShexsStatus & { id: string } =>
+            .filter((person): person is AssigneeStatus & { id: string } =>
               Boolean(person?.id),
             );
 
         onUpdateTask({
           ...task,
 
-          altTapsiriglar:
+          subTasks:
             subs.map(
               (s) =>
                 s.id ===
@@ -2021,24 +2026,24 @@ function TaskSidePanel({
                   ? {
                       ...s,
 
-                      icracilar:
+                      assignees:
                         selectedAssignees.map((person) => ({
                           id: person.id,
-                          ad: person.adSoyad,
+                          name: person.fullName,
                           login: person.login,
                         })),
 
-                      icraciId:
+                      assigneeId:
                         selectedAssignees[0]?.id ||
                         undefined,
 
-                      icraciAd:
+                      assigneeName:
                         selectedAssignees
-                          .map((person) => person.adSoyad)
+                          .map((person) => person.fullName)
                           .join(", ") ||
                         undefined,
 
-                      icraciLogin:
+                      assigneeLogin:
                         selectedAssignees[0]?.login ||
                         undefined,
                     }
@@ -2071,7 +2076,7 @@ function TaskSidePanel({
       );
 
       setEditingSubTaskTitle(
-        sub.ad,
+        sub.title,
       );
     };
 
@@ -2115,14 +2120,14 @@ function TaskSidePanel({
         onUpdateTask({
           ...task,
 
-          altTapsiriglar:
+          subTasks:
             subs.map(
               (s) =>
                 s.id ===
                 editingSubTaskId
                   ? {
                       ...s,
-                      ad:
+                      title:
                         updatedTitle,
                     }
                   : s,
@@ -2207,18 +2212,18 @@ function TaskSidePanel({
      BÖLMƏ ADI
      ========================================================= */
 
-  const getBolmeName =
+  const getDepartmentName =
     (
-      bolmeId?: string,
+      departmentId?: string,
     ) =>
-      !bolmeId
+      !departmentId
         ? ""
         : (
-            bolmeler.find(
+            departments.find(
               (b) =>
                 b.id ===
-                bolmeId,
-            )?.ad ??
+                departmentId,
+            )?.name ??
             ""
           );
 
@@ -2234,29 +2239,29 @@ function TaskSidePanel({
         </div>
 
         <div className="tsp-col-messages">
-          {!task.mesajlar ||
-          task.mesajlar.length ===
+          {!task.comments ||
+          task.comments.length ===
             0 ? (
             <p className="tsp-empty">
-              Mesaj yoxdur
+              TaskComment yoxdur
             </p>
           ) : (
-            task.mesajlar.map(
+            task.comments.map(
               (m) => (
                 <div
                   key={m.id}
                   className={`tsp-msg${
-                    m.yazanLogin ===
+                    m.authorLogin ===
                     currentUser.login
                       ? " mine"
                       : " other"
                   }`}
                 >
                   <span className="tsp-msg-ad">
-                    {m.yazanAd}
+                    {m.authorName}
                   </span>
 
-                  {!m.silinib && m.replyToCommentId && (
+                  {!m.isDeleted && m.replyToCommentId && (
                     <div className="tsp-msg-reply-quote">
                       <span className="tsp-msg-reply-author">
                         {m.replyToAuthorName || "Cavab verilən mesaj"}
@@ -2267,18 +2272,18 @@ function TaskSidePanel({
                     </div>
                   )}
 
-                  {m.silinib ? (
+                  {m.isDeleted ? (
                     <span className="tsp-msg-deleted">
-                      Bu mesaj silinib
+                      Bu commentText isDeleted
                     </span>
-                  ) : m.fayl ? (
+                  ) : m.file ? (
                     <a
                       className="tsp-msg-fayl"
                       href={
-                        m.fayl.base64
+                        m.file.base64
                       }
                       download={
-                        m.fayl.name
+                        m.file.name
                       }
                       onClick={(
                         e,
@@ -2288,14 +2293,14 @@ function TaskSidePanel({
                     >
                       📎{" "}
                       {
-                        m.fayl
+                        m.file
                           .name
                       }
 
                       <span className="tsp-msg-fayl-size">
                         (
                         {formatFileSize(
-                          m.fayl
+                          m.file
                             .size,
                         )}
                         )
@@ -2304,24 +2309,24 @@ function TaskSidePanel({
                   ) : (
                     <span className="tsp-msg-metn">
                       {
-                        m.metn
+                        m.text
                       }
                     </span>
                   )}
 
                   <div className="tsp-msg-actions">
-                    {m.yazanLogin === currentUser.login &&
-                      m.oxuyanlar &&
-                      m.oxuyanlar.length > 0 && (
+                    {m.authorLogin === currentUser.login &&
+                      m.readBy &&
+                      m.readBy.length > 0 && (
                         <span
                           className="tsp-msg-read-status"
-                          title={m.oxuyanlar.join(", ")}
+                          title={m.readBy.join(", ")}
                         >
                           <FaCheckDouble /> Oxundu
                         </span>
                       )}
                     <span className="tsp-msg-tarix">
-                      {m.tarix}
+                      {m.createdAt}
                     </span>
                   </div>
                 </div>
@@ -2352,19 +2357,19 @@ function TaskSidePanel({
 
         <div className="tsp-col-messages">
 
-          {!task.mesajlar ||
-          task.mesajlar.length ===
+          {!task.comments ||
+          task.comments.length ===
             0 ? (
             <p className="tsp-empty">
-              Hələ mesaj yoxdur
+              Hələ commentText yoxdur
             </p>
           ) : (
-            task.mesajlar.map(
+            task.comments.map(
               (m) => (
                 <div
                   key={m.id}
                   className={`tsp-msg${
-                    m.yazanLogin ===
+                    m.authorLogin ===
                     currentUser.login
                       ? " mine"
                       : " other"
@@ -2372,10 +2377,10 @@ function TaskSidePanel({
                 >
 
                   <span className="tsp-msg-ad">
-                    {m.yazanAd}
+                    {m.authorName}
                   </span>
 
-                  {!m.silinib && m.replyToCommentId && (
+                  {!m.isDeleted && m.replyToCommentId && (
                     <div className="tsp-msg-reply-quote">
                       <span className="tsp-msg-reply-author">
                         {m.replyToAuthorName || "Cavab verilən mesaj"}
@@ -2386,18 +2391,18 @@ function TaskSidePanel({
                     </div>
                   )}
 
-                  {m.silinib ? (
+                  {m.isDeleted ? (
                     <span className="tsp-msg-deleted">
-                      Bu mesaj silinib
+                      Bu commentText isDeleted
                     </span>
-                  ) : m.fayl ? (
+                  ) : m.file ? (
                     <a
                       className="tsp-msg-fayl"
                       href={
-                        m.fayl.base64
+                        m.file.base64
                       }
                       download={
-                        m.fayl.name
+                        m.file.name
                       }
                       onClick={(
                         e,
@@ -2407,14 +2412,14 @@ function TaskSidePanel({
                     >
                       📎{" "}
                       {
-                        m.fayl
+                        m.file
                           .name
                       }
 
                       <span className="tsp-msg-fayl-size">
                         (
                         {formatFileSize(
-                          m.fayl
+                          m.file
                             .size,
                         )}
                         )
@@ -2424,10 +2429,10 @@ function TaskSidePanel({
                     <div className="tsp-msg-metn-row">
 
                       <span className="tsp-msg-metn">
-                        {m.metn}
+                        {m.text}
 
                         {(m as any)
-                          .redakte && (
+                          .isEdited && (
                           <span className="tsp-msg-redakte">
                             {" "}
                             ✎
@@ -2435,8 +2440,8 @@ function TaskSidePanel({
                         )}
                       </span>
 
-                      {m.yazanLogin ===
-                        currentUser.login && !m.silinib && (
+                      {m.authorLogin ===
+                        currentUser.login && !m.isDeleted && (
                         <button
                           className="tsp-msg-edit-btn"
                           onClick={() =>
@@ -2454,20 +2459,20 @@ function TaskSidePanel({
                   )}
 
                   <div className="tsp-msg-actions">
-                    {m.yazanLogin === currentUser.login &&
-                      m.oxuyanlar &&
-                      m.oxuyanlar.length > 0 && (
+                    {m.authorLogin === currentUser.login &&
+                      m.readBy &&
+                      m.readBy.length > 0 && (
                         <span
                           className="tsp-msg-read-status"
-                          title={m.oxuyanlar.join(", ")}
+                          title={m.readBy.join(", ")}
                         >
                           <FaCheckDouble /> Oxundu
                         </span>
                       )}
                     <span className="tsp-msg-tarix">
-                      {m.tarix}
+                      {m.createdAt}
                     </span>
-                    {!m.silinib && (
+                    {!m.isDeleted && (
                       <button
                         type="button"
                         className="tsp-msg-reply-btn"
@@ -2478,7 +2483,7 @@ function TaskSidePanel({
                         <FaReply />
                       </button>
                     )}
-                    {m.yazanLogin === currentUser.login && !m.silinib && (
+                    {m.authorLogin === currentUser.login && !m.isDeleted && (
                       <button
                         type="button"
                         className="tsp-msg-delete-btn"
@@ -2535,8 +2540,8 @@ function TaskSidePanel({
           {replyingTo && (
             <div className="tsp-msg-reply-indicator">
               <div className="tsp-msg-reply-preview">
-                <span>Cavab: {replyingTo.yazanAd}</span>
-                <span>{replyingTo.metn || replyingTo.fayl?.name || "Fayl"}</span>
+                <span>Cavab: {replyingTo.authorName}</span>
+                <span>{replyingTo.text || replyingTo.file?.name || "Fayl"}</span>
               </div>
               <button
                 type="button"
@@ -2562,10 +2567,10 @@ function TaskSidePanel({
                   : "Mesaj yazın..."
               }
               value={
-                mesaj
+                commentText
               }
               onChange={(e) =>
-                setMesaj(
+                setCommentText(
                   e.target
                     .value,
                 )
@@ -2634,22 +2639,22 @@ function TaskSidePanel({
   // İCRA MODAL
   // ==========================================================
 
-  const renderIcraModal =
+  const renderExecutionModal =
     () => {
       if (
-        !icraModal
+        !isExecutionModalOpen
       )
         return null;
 
-      const isIcrada =
-        icraModalTip ===
+      const isInProgress =
+        executionModalMode ===
         "tamamla";
 
       return (
         <div
           className="tsp-icra-modal-overlay"
           onClick={() =>
-            setIcraModal(
+            setIsExecutionModalOpen(
               false,
             )
           }
@@ -2663,14 +2668,14 @@ function TaskSidePanel({
 
             <div className="tsp-icra-modal-header">
 
-              {isIcrada ? (
+              {isInProgress ? (
                 <FaCheckDouble className="tsp-icra-modal-icon tamamla" />
               ) : (
                 <FaCheckCircle className="tsp-icra-modal-icon icra" />
               )}
 
               <h3>
-                {isIcrada
+                {isInProgress
                   ? "Tapşırığı tamamla"
                   : "İcraya götür"}
               </h3>
@@ -2678,12 +2683,12 @@ function TaskSidePanel({
             </div>
 
             <p className="tsp-icra-modal-metn">
-              {isIcrada
+              {isInProgress
                 ? "Tapşırığı tamamladığınızı təsdiqləyirsiniz?"
                 : "Tapşırığı icraya götürdüyünüzü təsdiqləyirsiniz?"}
             </p>
 
-            {isIcrada && (
+            {isInProgress && (
               <div className="tsp-icra-modal-fayl">
 
                 <div className="tsp-icra-modal-fayl-label">
@@ -2693,25 +2698,25 @@ function TaskSidePanel({
                   </span>
                 </div>
 
-                {icraFayl ? (
+                {executionFile ? (
                   <div className="tsp-icra-fayl-item">
 
                     <span>
                       📎{" "}
                       {
-                        icraFayl.name
+                        executionFile.name
                       }
                     </span>
 
                     <span className="tsp-icra-fayl-size">
                       {formatFileSize(
-                        icraFayl.size,
+                        executionFile.size,
                       )}
                     </span>
 
                     <button
                       onClick={() =>
-                        setIcraFayl(
+                        setExecutionFile(
                           null,
                         )
                       }
@@ -2724,7 +2729,7 @@ function TaskSidePanel({
                   <button
                     className="tsp-icra-fayl-btn"
                     onClick={() =>
-                      icraFileRef.current?.click()
+                      executionFileRef.current?.click()
                     }
                   >
                     <FaPaperclip /> Fayl seç
@@ -2733,7 +2738,7 @@ function TaskSidePanel({
 
                 <input
                   ref={
-                    icraFileRef
+                    executionFileRef
                   }
                   type="file"
                   style={{
@@ -2741,7 +2746,7 @@ function TaskSidePanel({
                       "none",
                   }}
                   onChange={
-                    handleIcraFileSelect
+                    handleExecutionFileSelect
                   }
                 />
 
@@ -2753,11 +2758,11 @@ function TaskSidePanel({
               <button
                 className="tsp-icra-modal-cancel"
                 onClick={() => {
-                  setIcraModal(
+                  setIsExecutionModalOpen(
                     false,
                   );
 
-                  setIcraFayl(
+                  setExecutionFile(
                     null,
                   );
                 }}
@@ -2767,15 +2772,15 @@ function TaskSidePanel({
 
               <button
                 className={`tsp-icra-modal-confirm ${
-                  isIcrada
+                  isInProgress
                     ? "tamamla"
                     : "icra"
                 }`}
                 onClick={
-                  handleIcraTesdiq
+                  handleConfirmExecution
                 }
               >
-                {isIcrada ? (
+                {isInProgress ? (
                   <>
                     <FaCheckDouble /> Bəli
                   </>
@@ -2796,7 +2801,7 @@ function TaskSidePanel({
   // ============================================================
 
   if (
-    task.tamamlanib
+    task.isCompleted
   ) {
     return (
       <div
@@ -2832,7 +2837,7 @@ function TaskSidePanel({
                 }}
               >
                 {
-                  task.tapsirigAdi
+                  task.title
                 }
               </h3>
 
@@ -2889,7 +2894,7 @@ function TaskSidePanel({
                           >
                             <span className="tsp-icraci-ad">
                               {
-                                s.adSoyad
+                                s.fullName
                               }
                             </span>
                           </div>
@@ -2910,7 +2915,7 @@ function TaskSidePanel({
                       <FaCalendarAlt className="tsp-section-icon" />
 
                       <span>
-                        Son tarix
+                        Son createdAt
                       </span>
                     </div>
 
@@ -2942,7 +2947,7 @@ function TaskSidePanel({
                               sub.id
                             }
                             className={`tsp-sub-item${
-                              sub.tamamlanib
+                              sub.isCompleted
                                 ? " done"
                                 : ""
                             }`}
@@ -2950,7 +2955,7 @@ function TaskSidePanel({
 
                             <div className="tsp-sub-check">
 
-                              {sub.tamamlanib ? (
+                              {sub.isCompleted ? (
                                 <FaCheckCircle className="tsp-sub-check-icon done" />
                               ) : (
                                 <FaRegCircle className="tsp-sub-check-icon" />
@@ -2958,24 +2963,24 @@ function TaskSidePanel({
 
                             </div>
 
-                            {sub.tamamlanib &&
-                              sub.tamamlayanAd && (
+                            {sub.isCompleted &&
+                              sub.completedByName && (
                                 <span className="tsp-sub-completed-by">
                                   {
-                                    sub.tamamlayanAd
+                                    sub.completedByName
                                   }
                                 </span>
                               )}
 
                             <span
                               className={`tsp-sub-ad${
-                                sub.tamamlanib
+                                sub.isCompleted
                                   ? " done"
                                   : ""
                               }`}
                             >
                               {
-                                sub.ad
+                                sub.title
                               }
                             </span>
 
@@ -2988,7 +2993,7 @@ function TaskSidePanel({
                   </div>
                 )}
 
-                {(task.fayllar ||
+                {(task.files ||
                   []).length >
                   0 && (
                   <div className="tsp-section">
@@ -3004,7 +3009,7 @@ function TaskSidePanel({
                     <div className="tsp-files">
 
                       {(
-                        task.fayllar ||
+                        task.files ||
                         []
                       ).map(
                         (f, i) => (
@@ -3045,7 +3050,7 @@ function TaskSidePanel({
                   </div>
                 )}
 
-                {task.qeyd && (
+                {task.note && (
                   <div className="tsp-section">
 
                     <div className="tsp-section-header">
@@ -3056,14 +3061,14 @@ function TaskSidePanel({
 
                     <p className="tsp-icraci-qeyd">
                       {
-                        task.qeyd
+                        task.note
                       }
                     </p>
 
                   </div>
                 )}
 
-                {task.tamamlanmaTarixi && (
+                {task.completedAt && (
                   <div className="tsp-section">
 
                     <div className="tsp-section-header">
@@ -3074,7 +3079,7 @@ function TaskSidePanel({
 
                     <span className="tsp-date-text">
                       {
-                        task.tamamlanmaTarixi
+                        task.completedAt
                       }
                     </span>
 
@@ -3095,7 +3100,7 @@ function TaskSidePanel({
 <span>
                 Yaranma:{" "}
                 {
-                  task.tarix
+                  task.createdAt
                 }
               </span>
 
@@ -3124,7 +3129,7 @@ function TaskSidePanel({
   // ============================================================
 
   if (
-    isNezaretci &&
+    isObserver &&
     !isOwner
   ) {
     return (
@@ -3143,7 +3148,7 @@ function TaskSidePanel({
           }
         >
 
-          {renderIcraModal()}
+          {renderExecutionModal()}
 
           <div className="tsp-header">
 
@@ -3186,7 +3191,7 @@ function TaskSidePanel({
                   title="Klikləyib adı dəyişin"
                 >
                   {
-                    task.tapsirigAdi
+                    task.title
                   }
                 </h3>
               )}
@@ -3209,11 +3214,11 @@ function TaskSidePanel({
                       myStatus ===
                       "gozlenir"
                     ) {
-                      setIcraModalTip(
+                      setExecutionModalMode(
                         "icra",
                       );
 
-                      setIcraModal(
+                      setIsExecutionModalOpen(
                         true,
                       );
                     }
@@ -3228,11 +3233,11 @@ function TaskSidePanel({
                   }`}
                   onClick={() => {
                     if (canMarkTaskComplete) {
-                      setIcraModalTip(
+                      setExecutionModalMode(
                         "tamamla",
                       );
 
-                      setIcraModal(
+                      setIsExecutionModalOpen(
                         true,
                       );
                     }
@@ -3245,12 +3250,12 @@ function TaskSidePanel({
 
               <span
                 className={`tsp-star${
-                  task.tecili
+                  task.isUrgent
                     ? " aktiv"
                     : ""
                 } disabled`}
               >
-                {task.tecili
+                {task.isUrgent
                   ? "★"
                   : "☆"}
               </span>
@@ -3285,10 +3290,10 @@ function TaskSidePanel({
                       className="tsp-sub-add-input"
                       placeholder="Alt tapşırıq əlavə et..."
                       value={
-                        yeniSubTask
+                        newSubTaskTitle
                       }
                       onChange={(e) =>
-                        setYeniSubTask(
+                        setNewSubTaskTitle(
                           e.target
                             .value,
                         )
@@ -3311,7 +3316,7 @@ function TaskSidePanel({
                               sub.id
                             }
                             className={`tsp-sub-item${
-                              sub.tamamlanib
+                              sub.isCompleted
                                 ? " done"
                                 : ""
                             }`}
@@ -3320,7 +3325,7 @@ function TaskSidePanel({
                             <div
                               className="tsp-sub-check disabled">
 
-                              {sub.tamamlanib ? (
+                              {sub.isCompleted ? (
                                 <FaCheckCircle className="tsp-sub-check-icon done" />
                               ) : (
                                 <FaRegCircle className="tsp-sub-check-icon" />
@@ -3328,11 +3333,11 @@ function TaskSidePanel({
 
                             </div>
 
-                            {sub.tamamlanib &&
-                              sub.tamamlayanAd && (
+                            {sub.isCompleted &&
+                              sub.completedByName && (
                                 <span className="tsp-sub-completed-by">
                                   {
-                                    sub.tamamlayanAd
+                                    sub.completedByName
                                   }
                                 </span>
                               )}
@@ -3354,8 +3359,8 @@ function TaskSidePanel({
                                   autoFocus
                                 />
                               ) : (
-                                <span className={`tsp-sub-ad${sub.tamamlanib ? " done" : ""}`}>
-                                  {sub.ad}
+                                <span className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
+                                  {sub.title}
                                 </span>
                               )}
                               {getSubTaskAssignees(sub).length > 0 && (
@@ -3387,7 +3392,7 @@ function TaskSidePanel({
                               <details className="tsp-sub-assignee-dropdown">
                                 <summary
                                   className="tsp-sub-assignee"
-                                  title={getSubTaskAssignees(sub).map(a => a.ad).join(", ") || "İcraçı seç"}
+                                  title={getSubTaskAssignees(sub).map(a => a.name).join(", ") || "İcraçı seç"}
                                 >
                                   {getSubTaskAssignees(sub).length
                                     ? `${getSubTaskAssignees(sub).length} icraçı`
@@ -3395,7 +3400,7 @@ function TaskSidePanel({
                                 </summary>
                                 <div className="tsp-sub-assignee-options">
                                   {people
-                                    .filter(person => person.id && !person.melumat)
+                                    .filter(person => person.id && !person.isInformational)
                                     .map((person) => {
                                       const selected = getSubTaskAssigneeIds(sub)
                                         .includes(person.id!);
@@ -3417,7 +3422,7 @@ function TaskSidePanel({
                                               }));
                                             }}
                                           />
-                                          <span>{person.adSoyad}</span>
+                                          <span>{person.fullName}</span>
                                         </label>
                                       );
                                     })}
@@ -3485,7 +3490,7 @@ function TaskSidePanel({
                           >
 
                             {(s as any)
-                              .nezaretci && (
+                              .isObserver && (
                               <span className="tsp-nezaretci-n">
                                 N
                               </span>
@@ -3493,7 +3498,7 @@ function TaskSidePanel({
 
                             <span className="tsp-icraci-ad">
                               {
-                                s.adSoyad
+                                s.fullName
                               }
                             </span>
 
@@ -3503,7 +3508,7 @@ function TaskSidePanel({
                                 onUpdateTask(
                                   {
                                     ...task,
-                                    secilmisShexsler:
+                                    assignees:
                                       people.filter(
                                         (x) =>
                                           x.login !==
@@ -3533,7 +3538,7 @@ function TaskSidePanel({
                       <FaCalendarAlt className="tsp-section-icon" />
 
                       <span>
-                        Son tarix
+                        Son createdAt
                       </span>
                     </div>
 
@@ -3582,13 +3587,13 @@ function TaskSidePanel({
                       }
                     />
 
-                    {(task.fayllar ||
+                    {(task.files ||
                       []).length >
                       0 && (
                       <div className="tsp-files">
 
                         {(
-                          task.fayllar ||
+                          task.files ||
                           []
                         ).map(
                           (
@@ -3641,16 +3646,16 @@ function TaskSidePanel({
                     className="tsp-qeyd"
                     placeholder="Qeyd əlavə et..."
                     value={
-                      qeyd
+                      note
                     }
                     onChange={(e) =>
-                      setQeyd(
+                      setNote(
                         e.target
                           .value,
                       )
                     }
                     onBlur={
-                      handleQeydSave
+                      handleNoteSave
                     }
                     rows={
                       2
@@ -3704,9 +3709,9 @@ function TaskSidePanel({
                                 u.login,
                             );
 
-                          const bolmeAd =
-                            getBolmeName(
-                              u.bolmeId,
+                          const departmentName =
+                            getDepartmentName(
+                              u.departmentId,
                             );
 
                           return (
@@ -3720,12 +3725,12 @@ function TaskSidePanel({
                                   : ""
                               }`}
                               onClick={() =>
-                                toggleIcraci(u)
+                                toggleAssignee(u)
                               }
                             >
 
                               <div className="tsp-user-card-sm-avatar">
-                                {u.adSoyad
+                                {u.fullName
                                   .charAt(
                                     0,
                                   )
@@ -3736,21 +3741,21 @@ function TaskSidePanel({
 
                                 <span className="tsp-user-card-sm-name">
                                   {
-                                    u.adSoyad
+                                    u.fullName
                                   }
                                 </span>
 
                                 <span className="tsp-user-card-sm-meta">
                                   {
-                                    getRoleDisplayName(u.rol)
+                                    getRoleDisplayName(u.role)
                                   }
 
-                                  {u.rutbe
-                                    ? ` • ${u.rutbe}`
+                                  {u.rank
+                                    ? ` • ${u.rank}`
                                     : ""}
 
-                                  {bolmeAd
-                                    ? ` • ${bolmeAd}`
+                                  {departmentName
+                                    ? ` • ${departmentName}`
                                     : ""}
                                 </span>
 
@@ -3794,7 +3799,7 @@ function TaskSidePanel({
 <span>
                 Yaranma:{" "}
                 {
-                  task.tarix
+                  task.createdAt
                 }
               </span>
 
@@ -3812,7 +3817,7 @@ function TaskSidePanel({
   // ============================================================
 
   if (
-    isIcraci &&
+    isAssignee &&
     !isOwner
   ) {
     return (
@@ -3831,7 +3836,7 @@ function TaskSidePanel({
           }
         >
 
-          {renderIcraModal()}
+          {renderExecutionModal()}
 
           <div className="tsp-header">
 
@@ -3843,7 +3848,7 @@ function TaskSidePanel({
 
               <h3 className="tsp-name">
                 {
-                  task.tapsirigAdi
+                  task.title
                 }
               </h3>
 
@@ -3865,11 +3870,11 @@ function TaskSidePanel({
                       myStatus ===
                       "gozlenir"
                     ) {
-                      setIcraModalTip(
+                      setExecutionModalMode(
                         "icra",
                       );
 
-                      setIcraModal(
+                      setIsExecutionModalOpen(
                         true,
                       );
                     }
@@ -3884,11 +3889,11 @@ function TaskSidePanel({
                   }`}
                   onClick={() => {
                     if (canMarkTaskComplete) {
-                      setIcraModalTip(
+                      setExecutionModalMode(
                         "tamamla",
                       );
 
-                      setIcraModal(
+                      setIsExecutionModalOpen(
                         true,
                       );
                     }
@@ -3901,12 +3906,12 @@ function TaskSidePanel({
 
               <span
                 className={`tsp-star${
-                  task.tecili
+                  task.isUrgent
                     ? " aktiv"
                     : ""
                 } disabled`}
               >
-                {task.tecili
+                {task.isUrgent
                   ? "★"
                   : "☆"}
               </span>
@@ -3952,9 +3957,9 @@ function TaskSidePanel({
 
                           const hasAssignee =
                             !!(
-                              sub.icraciId ||
-                              sub.icraciLogin ||
-                              sub.icraciAd
+                              sub.assigneeId ||
+                              sub.assigneeLogin ||
+                              sub.assigneeName
                             );
 
                           return (
@@ -3963,7 +3968,7 @@ function TaskSidePanel({
                                 sub.id
                               }
                               className={`tsp-sub-item${
-                                sub.tamamlanib
+                                sub.isCompleted
                                   ? " done"
                                   : ""
                               }${
@@ -3978,7 +3983,7 @@ function TaskSidePanel({
                               <div
                                 className="tsp-sub-check disabled">
 
-                                {sub.tamamlanib ? (
+                                {sub.isCompleted ? (
                                   <FaCheckCircle className="tsp-sub-check-icon done" />
                                 ) : (
                                   <FaRegCircle className="tsp-sub-check-icon" />
@@ -3986,24 +3991,24 @@ function TaskSidePanel({
 
                               </div>
 
-                              {sub.tamamlanib &&
-                                sub.tamamlayanAd && (
+                              {sub.isCompleted &&
+                                sub.completedByName && (
                                   <span className="tsp-sub-completed-by">
                                     {
-                                      sub.tamamlayanAd
+                                      sub.completedByName
                                     }
                                   </span>
                                 )}
 
                               <span
                                 className={`tsp-sub-ad${
-                                  sub.tamamlanib
+                                  sub.isCompleted
                                     ? " done"
                                     : ""
                                 }`}
                               >
                                 {
-                                  sub.ad
+                                  sub.title
                                 }
                               </span>
 
@@ -4064,7 +4069,7 @@ function TaskSidePanel({
 
                             <span className="tsp-icraci-ad">
                               {
-                                s.adSoyad
+                                s.fullName
                               }
                             </span>
 
@@ -4088,7 +4093,7 @@ function TaskSidePanel({
                       <FaCalendarAlt className="tsp-section-icon" />
 
                       <span>
-                        Son tarix
+                        Son createdAt
                       </span>
                     </div>
 
@@ -4101,7 +4106,7 @@ function TaskSidePanel({
                   </div>
                 )}
 
-                {(task.fayllar ||
+                {(task.files ||
                   []).length >
                   0 && (
                   <div className="tsp-section">
@@ -4117,7 +4122,7 @@ function TaskSidePanel({
                     <div className="tsp-files">
 
                       {(
-                        task.fayllar ||
+                        task.files ||
                         []
                       ).map(
                         (f, i) => (
@@ -4158,7 +4163,7 @@ function TaskSidePanel({
                   </div>
                 )}
 
-                {task.qeyd && (
+                {task.note && (
                   <div className="tsp-section">
 
                     <div className="tsp-section-header">
@@ -4169,7 +4174,7 @@ function TaskSidePanel({
 
                     <p className="tsp-icraci-qeyd">
                       {
-                        task.qeyd
+                        task.note
                       }
                     </p>
 
@@ -4190,7 +4195,7 @@ function TaskSidePanel({
 <span>
                 Yaranma:{" "}
                 {
-                  task.tarix
+                  task.createdAt
                 }
               </span>
 
@@ -4269,7 +4274,7 @@ function TaskSidePanel({
                 title="Klikləyib adı dəyişin"
               >
                 {
-                  task.tapsirigAdi
+                  task.title
                 }
               </h3>
             )}
@@ -4280,15 +4285,15 @@ function TaskSidePanel({
 
             <span
               className={`tsp-star${
-                task.tecili
+                task.isUrgent
                   ? " aktiv"
                   : ""
               }`}
               onClick={
-                handleTeciliToggle
+                handleUrgentToggle
               }
             >
-              {task.tecili
+              {task.isUrgent
                 ? "★"
                 : "☆"}
             </span>
@@ -4323,10 +4328,10 @@ function TaskSidePanel({
                     className="tsp-sub-add-input"
                     placeholder="Alt tapşırıq əlavə et..."
                     value={
-                      yeniSubTask
+                      newSubTaskTitle
                     }
                     onChange={(e) =>
-                      setYeniSubTask(
+                      setNewSubTaskTitle(
                         e.target
                           .value,
                       )
@@ -4349,7 +4354,7 @@ function TaskSidePanel({
                             sub.id
                           }
                           className={`tsp-sub-item${
-                            sub.tamamlanib
+                            sub.isCompleted
                               ? " done"
                               : ""
                           }`}
@@ -4358,7 +4363,7 @@ function TaskSidePanel({
                           <div
                             className="tsp-sub-check disabled">
 
-                            {sub.tamamlanib ? (
+                            {sub.isCompleted ? (
                               <FaCheckCircle className="tsp-sub-check-icon done" />
                             ) : (
                               <FaRegCircle className="tsp-sub-check-icon" />
@@ -4366,11 +4371,11 @@ function TaskSidePanel({
 
                           </div>
 
-                          {sub.tamamlanib &&
-                            sub.tamamlayanAd && (
+                          {sub.isCompleted &&
+                            sub.completedByName && (
                             <span className="tsp-sub-completed-by">
                               {
-                                sub.tamamlayanAd
+                                sub.completedByName
                               }
                             </span>
                           )}
@@ -4392,8 +4397,8 @@ function TaskSidePanel({
                                 autoFocus
                               />
                             ) : (
-                              <span className={`tsp-sub-ad${sub.tamamlanib ? " done" : ""}`}>
-                                {sub.ad}
+                              <span className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
+                                {sub.title}
                               </span>
                             )}
                             {getSubTaskAssignees(sub).length > 0 && (
@@ -4425,7 +4430,7 @@ function TaskSidePanel({
                             <details className="tsp-sub-assignee-dropdown">
                               <summary
                                 className="tsp-sub-assignee"
-                                title={getSubTaskAssignees(sub).map(a => a.ad).join(", ") || "İcraçı seç"}
+                                title={getSubTaskAssignees(sub).map(a => a.name).join(", ") || "İcraçı seç"}
                               >
                                 {getSubTaskAssignees(sub).length
                                   ? `${getSubTaskAssignees(sub).length} icraçı`
@@ -4433,7 +4438,7 @@ function TaskSidePanel({
                               </summary>
                               <div className="tsp-sub-assignee-options">
                                 {people
-                                  .filter(person => person.id && !person.melumat)
+                                  .filter(person => person.id && !person.isInformational)
                                   .map((person) => {
                                     const selected = getSubTaskAssigneeIds(sub)
                                       .includes(person.id!);
@@ -4455,7 +4460,7 @@ function TaskSidePanel({
                                             }));
                                           }}
                                         />
-                                        <span>{person.adSoyad}</span>
+                                        <span>{person.fullName}</span>
                                       </label>
                                     );
                                   })}
@@ -4521,14 +4526,14 @@ function TaskSidePanel({
                             "gozlenir"
                           }${
                             (s as any)
-                              .nezaretci
-                              ? " nezaretci"
+                              .isObserver
+                              ? " isObserver"
                               : ""
                           }`}
                         >
 
                           {(s as any)
-                            .nezaretci && (
+                            .isObserver && (
                             <span className="tsp-nezaretci-n">
                               N
                             </span>
@@ -4537,9 +4542,9 @@ function TaskSidePanel({
                           <span
                             className="tsp-icraci-ad"
                             onClick={() => {
-                              const isNezaretciNow =
+                              const wasObserver =
                                 (s as any)
-                                  .nezaretci;
+                                  .isObserver;
 
                               const updated =
                                 people.map(
@@ -4548,8 +4553,8 @@ function TaskSidePanel({
                                     s.login
                                       ? {
                                           ...x,
-                                          nezaretci:
-                                            !isNezaretciNow,
+                                          isObserver:
+                                            !wasObserver,
                                         }
                                       : x,
                                 );
@@ -4561,32 +4566,32 @@ function TaskSidePanel({
                                       (
                                         x as any
                                       )
-                                        .nezaretci,
+                                        .isObserver,
                                   ),
                                   ...updated.filter(
                                     (x) =>
                                       !(
                                         x as any
                                       )
-                                        .nezaretci,
+                                        .isObserver,
                                   ),
                                 ];
 
                               onUpdateTask({
                                 ...task,
-                                secilmisShexsler:
+                                assignees:
                                   sorted,
                               });
                             }}
                             title={
                               (s as any)
-                                .nezaretci
+                                .isObserver
                                 ? "Nəzarətçilikdən çıxart"
                                 : "Nəzarətçi təyin et"
                             }
                           >
                             {
-                              s.adSoyad
+                              s.fullName
                             }
                           </span>
 
@@ -4596,7 +4601,7 @@ function TaskSidePanel({
                               onUpdateTask(
                                 {
                                   ...task,
-                                  secilmisShexsler:
+                                  assignees:
                                     people.filter(
                                       (x) =>
                                         x.login !==
@@ -4627,7 +4632,7 @@ function TaskSidePanel({
                     <FaCalendarAlt className="tsp-section-icon" />
 
                     <span>
-                      Son tarix
+                      Son createdAt
                     </span>
 
                   </div>
@@ -4678,13 +4683,13 @@ function TaskSidePanel({
                     }
                   />
 
-                  {(task.fayllar ||
+                  {(task.files ||
                     []).length >
                     0 && (
                     <div className="tsp-files">
 
                       {(
-                        task.fayllar ||
+                        task.files ||
                         []
                       ).map(
                         (
@@ -4737,16 +4742,16 @@ function TaskSidePanel({
                   className="tsp-qeyd"
                   placeholder="Qeyd əlavə et..."
                   value={
-                    qeyd
+                    note
                   }
                   onChange={(e) =>
-                    setQeyd(
+                    setNote(
                       e.target
                         .value,
                     )
                   }
                   onBlur={
-                    handleQeydSave
+                    handleNoteSave
                   }
                   rows={
                     2
@@ -4801,9 +4806,9 @@ function TaskSidePanel({
                           u.login,
                       );
 
-                        const bolmeAd =
-                          getBolmeName(
-                            u.bolmeId,
+                        const departmentName =
+                          getDepartmentName(
+                            u.departmentId,
                           );
 
                         return (
@@ -4817,12 +4822,12 @@ function TaskSidePanel({
                                 : ""
                             }`}
                             onClick={() =>
-                              toggleIcraci(u)
+                              toggleAssignee(u)
                             }
                           >
 
                             <div className="tsp-user-card-sm-avatar">
-                              {u.adSoyad
+                              {u.fullName
                                 .charAt(
                                   0,
                                 )
@@ -4833,21 +4838,21 @@ function TaskSidePanel({
 
                               <span className="tsp-user-card-sm-name">
                                 {
-                                  u.adSoyad
+                                  u.fullName
                                 }
                               </span>
 
                               <span className="tsp-user-card-sm-meta">
                                 {
-                                  getRoleDisplayName(u.rol)
+                                  getRoleDisplayName(u.role)
                                 }
 
-                                {u.rutbe
-                                  ? ` • ${u.rutbe}`
+                                {u.rank
+                                  ? ` • ${u.rank}`
                                   : ""}
 
-                                {bolmeAd
-                                  ? ` • ${bolmeAd}`
+                                {departmentName
+                                  ? ` • ${departmentName}`
                                   : ""}
                               </span>
 
@@ -4891,7 +4896,7 @@ function TaskSidePanel({
 <span>
               Yaranma:{" "}
               {
-                task.tarix
+                task.createdAt
               }
             </span>
 

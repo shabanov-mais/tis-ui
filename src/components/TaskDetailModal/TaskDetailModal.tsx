@@ -1,13 +1,13 @@
 import { useState, useRef, useEffect } from 'react'
 import { FaTimes, FaDownload, FaFile, FaFileImage, FaFilePdf, FaFileWord, FaFileExcel, FaPaperclip } from 'react-icons/fa'
-import type { NewTask, FileData, Mesaj } from '../TaskModal/TaskModal'
+import type { NewTask, FileData, TaskComment } from '../TaskModal/TaskModal'
 import './TaskDetailModal.css'
 
 interface User {
   login: string
-  parol: string
-  rol: string
-  adSoyad: string
+  password: string
+  role: string
+  fullName: string
 }
 
 interface TaskDetailModalProps {
@@ -19,23 +19,23 @@ interface TaskDetailModalProps {
 }
 
 function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: TaskDetailModalProps) {
-  const [yeniMesaj, setYeniMesaj] = useState('')
-  const [editingMesajId, setEditingMesajId] = useState<string | null>(null)
-  const [mesajFayllar, setMesajFayllar] = useState<{name: string, base64: string, type: string}[]>([])
-  const [icraModalAciq, setIcraModalAciq] = useState(false)
-  const [icraFayllar, setIcraFayllar] = useState<{name: string, base64: string, type: string}[]>([])
-  const mesajlarRef = useRef<HTMLDivElement>(null)
+  const [newComment, setNewComment] = useState('')
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
+  const [commentFiles, setCommentFiles] = useState<{name: string, base64: string, type: string}[]>([])
+  const [isExecutionModalOpen, setIsExecutionModalOpen] = useState(false)
+  const [executionFiles, setExecutionFiles] = useState<{name: string, base64: string, type: string}[]>([])
+  const commentsContainerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (mesajlarRef.current) {
-      mesajlarRef.current.scrollTop = mesajlarRef.current.scrollHeight
+    if (commentsContainerRef.current) {
+      commentsContainerRef.current.scrollTop = commentsContainerRef.current.scrollHeight
     }
-  }, [task?.mesajlar])
+  }, [task?.comments])
 
   if (!isOpen || !task) return null
 
-  const myStatus = task.secilmisShexsler.find(s => s.login === currentUser.login)
-  const isVeren = task.verenLogin === currentUser.login
+  const myStatus = task.assignees.find(s => s.login === currentUser.login)
+  const isCreator = task.creatorLogin === currentUser.login
 
   const getFileIcon = (type: string) => {
     if (type.startsWith('image/')) return <FaFileImage className="file-type-icon image" />
@@ -60,55 +60,55 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
   }
 
-  const handleGonder = () => {
-    if (!yeniMesaj.trim() && mesajFayllar.length === 0) return
-    if (editingMesajId) {
+  const handleSend = () => {
+    if (!newComment.trim() && commentFiles.length === 0) return
+    if (editingCommentId) {
       const updatedTask: NewTask = {
         ...task,
-        mesajlar: (task.mesajlar || []).map(m =>
-          m.id === editingMesajId ? { ...m, metn: yeniMesaj.trim(), redakteOlunub: true } : m
+        comments: (task.comments || []).map(m =>
+          m.id === editingCommentId ? { ...m, text: newComment.trim(), isEdited: true } : m
         )
       }
       onUpdateTask(updatedTask)
-      setEditingMesajId(null)
+      setEditingCommentId(null)
     } else {
-      const mesaj: Mesaj = {
+      const comment: TaskComment = {
         id: Date.now().toString(),
-        yazanLogin: currentUser.login,
-        yazanAd: currentUser.adSoyad,
-        metn: yeniMesaj.trim(),
-        tarix: new Date().toLocaleString('az-AZ'),
-        redakteOlunub: false,
-        fayllar: mesajFayllar
+        authorLogin: currentUser.login,
+        authorName: currentUser.fullName,
+        text: newComment.trim(),
+        createdAt: new Date().toLocaleString('az-AZ'),
+        isEdited: false,
+        files: commentFiles
       }
-      onUpdateTask({ ...task, mesajlar: [...(task.mesajlar || []), mesaj] })
-      setMesajFayllar([])
+      onUpdateTask({ ...task, comments: [...(task.comments || []), comment] })
+      setCommentFiles([])
     }
-    setYeniMesaj('')
+    setNewComment('')
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      handleGonder()
+      handleSend()
     }
     if (e.key === 'Escape') {
-      setEditingMesajId(null)
-      setYeniMesaj('')
+      setEditingCommentId(null)
+      setNewComment('')
     }
   }
 
-  const handleRedakteBaslat = (m: Mesaj) => {
-    setEditingMesajId(m.id)
-    setYeniMesaj(m.metn)
+  const handleStartEdit = (m: TaskComment) => {
+    setEditingCommentId(m.id)
+    setNewComment(m.text)
   }
 
-  const handleMesajFaylElave = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files) return
+  const handleCommentFileAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = e.target.files
+    if (!selectedFiles) return
     const newFiles: {name: string, base64: string, type: string}[] = []
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i]
       if (file.size > 5 * 1024 * 1024) continue
       const reader = new FileReader()
       const base64 = await new Promise<string>((resolve) => {
@@ -117,16 +117,16 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
       })
       newFiles.push({ name: file.name, base64, type: file.type })
     }
-    setMesajFayllar(prev => [...prev, ...newFiles])
+    setCommentFiles(prev => [...prev, ...newFiles])
     e.target.value = ''
   }
 
-  const handleIcraFaylElave = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files) return
+  const handleExecutionFileAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = e.target.files
+    if (!selectedFiles) return
     const newFiles: {name: string, base64: string, type: string}[] = []
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i]
       const reader = new FileReader()
       const base64 = await new Promise<string>((resolve) => {
         reader.onload = () => resolve(reader.result as string)
@@ -134,51 +134,51 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
       })
       newFiles.push({ name: file.name, base64, type: file.type })
     }
-    setIcraFayllar(prev => [...prev, ...newFiles])
+    setExecutionFiles(prev => [...prev, ...newFiles])
     e.target.value = ''
   }
 
-  const handleIcrayaGotur = () => {
-    const updatedShexsler = task.secilmisShexsler.map(s =>
+  const handleTakeInProgress = () => {
+    const updatedAssignees = task.assignees.map(s =>
       s.login === currentUser.login ? { ...s, status: 'icrada' as const } : s
     )
-    onUpdateTask({ ...task, secilmisShexsler: updatedShexsler })
+    onUpdateTask({ ...task, assignees: updatedAssignees })
   }
 
-  const handleIcraEtdim = () => {
-    setIcraModalAciq(true)
+  const handleMarkExecuted = () => {
+    setIsExecutionModalOpen(true)
   }
 
-  const handleIcraTedsiq = () => {
-    const updatedShexsler = task.secilmisShexsler.map(s =>
-      s.login === currentUser.login ? { ...s, status: 'tamamlandi' as const, icraEdilib: true } : s
+  const handleConfirmExecution = () => {
+    const updatedAssignees = task.assignees.map(s =>
+      s.login === currentUser.login ? { ...s, status: 'tamamlandi' as const, isCompleted: true } : s
     )
-    if (icraFayllar.length > 0) {
-      const mesaj: Mesaj = {
+    if (executionFiles.length > 0) {
+      const comment: TaskComment = {
         id: Date.now().toString(),
-        yazanLogin: currentUser.login,
-        yazanAd: currentUser.adSoyad,
-        metn: 'İcra sənədləri əlavə edildi',
-        tarix: new Date().toLocaleString('az-AZ'),
-        redakteOlunub: false,
-        fayllar: icraFayllar
+        authorLogin: currentUser.login,
+        authorName: currentUser.fullName,
+        text: 'İcra sənədləri əlavə edildi',
+        createdAt: new Date().toLocaleString('az-AZ'),
+        isEdited: false,
+        files: executionFiles
       }
-      onUpdateTask({ ...task, secilmisShexsler: updatedShexsler, mesajlar: [...(task.mesajlar || []), mesaj] })
+      onUpdateTask({ ...task, assignees: updatedAssignees, comments: [...(task.comments || []), comment] })
     } else {
-      onUpdateTask({ ...task, secilmisShexsler: updatedShexsler })
+      onUpdateTask({ ...task, assignees: updatedAssignees })
     }
-    setIcraModalAciq(false)
-    setIcraFayllar([])
+    setIsExecutionModalOpen(false)
+    setExecutionFiles([])
   }
 
-  const gorulecekMesajlar = (task.mesajlar || []).filter(m => m.metn !== 'İcra sənədləri əlavə edildi')
+  const visibleComments = (task.comments || []).filter(m => m.text !== 'İcra sənədləri əlavə edildi')
 
   return (
     <div className="detail-overlay" onClick={onClose}>
       <div className="detail-box" onClick={e => e.stopPropagation()}>
 
         <div className="detail-header">
-          <h3>{task.tapsirigAdi}</h3>
+          <h3>{task.title}</h3>
           <button className="detail-close" onClick={onClose}>
             <FaTimes />
           </button>
@@ -191,16 +191,16 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
             <div className="detail-info-section">
               <div className="detail-row">
                 <span className="detail-label">Tapşırığı verən:</span>
-                <span className="detail-value">{task.veren}</span>
+                <span className="detail-value">{task.creatorName}</span>
               </div>
               <div className="detail-row">
                 <span className="detail-label">Son tarix:</span>
                 <span className="detail-value">{task.deadline}</span>
               </div>
-              {task.qeyd && (
+              {task.note && (
                 <div className="detail-row">
                   <span className="detail-label">Qeyd:</span>
-                  <span className="detail-value">{task.qeyd}</span>
+                  <span className="detail-value">{task.note}</span>
                 </div>
               )}
             </div>
@@ -208,23 +208,23 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
             <div className="detail-section">
               <p className="detail-section-title">İcraçılar</p>
               <div className="detail-shexsler">
-                {task.secilmisShexsler.map(s => (
+                {task.assignees.map(s => (
                   <div key={s.login} className={`detail-kvadrat status-${s.status || 'gozlenir'}`}>
-                    {s.adSoyad}
+                    {s.fullName}
                   </div>
                 ))}
               </div>
             </div>
 
-            {task.mesajlar && task.mesajlar.some(m => m.metn === 'İcra sənədləri əlavə edildi') && (
+            {task.comments && task.comments.some(m => m.text === 'İcra sənədləri əlavə edildi') && (
               <div className="icra-senedler-box">
                 <p className="icra-senedler-baslig">✓ İcra sənədləri</p>
-                {task.mesajlar
-                  .filter(m => m.metn === 'İcra sənədləri əlavə edildi')
+                {task.comments
+                  .filter(m => m.text === 'İcra sənədləri əlavə edildi')
                   .map((m, mi) => (
                     <div key={mi} className="icra-senedler-item">
-                      <span className="icra-senedler-ad">{m.yazanAd}</span>
-                      {m.fayllar?.map((f, i) => (
+                      <span className="icra-senedler-ad">{m.authorName}</span>
+                      {m.files?.map((f, i) => (
                         <a key={i} href={f.base64} download={f.name} className="icra-senedler-fayl">
                           <FaPaperclip /> {f.name}
                         </a>
@@ -235,14 +235,14 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
               </div>
             )}
 
-            {task.fayllar.length > 0 && (
+            {task.files.length > 0 && (
               <div className="detail-section">
                 <p className="detail-section-title">
                   <FaPaperclip style={{ marginRight: 6 }} />
-                  Fayllar ({task.fayllar.length})
+                  Fayllar ({task.files.length})
                 </p>
                 <div className="detail-files">
-                  {task.fayllar.map((file, index) => (
+                  {task.files.map((file, index) => (
                     <div key={index} className="detail-file-item">
                       <div className="detail-file-left">
                         {getFileIcon(file.type)}
@@ -260,15 +260,15 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
               </div>
             )}
 
-            {myStatus && !task.tamamlanib && (
+            {myStatus && !task.isCompleted && (
               <div className="detail-status-buttons">
                 {(!myStatus.status || myStatus.status === 'gozlenir') && (
-                  <button className="btn-icraya-gotur" onClick={handleIcrayaGotur}>
+                  <button className="btn-icraya-gotur" onClick={handleTakeInProgress}>
                     İcraya götürdüm
                   </button>
                 )}
                 {myStatus.status === 'icrada' && (
-                  <button className="btn-icra-etdim" onClick={handleIcraEtdim}>
+                  <button className="btn-icra-etdim" onClick={handleMarkExecuted}>
                     İcra etdim
                   </button>
                 )}
@@ -289,25 +289,25 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
           <div className="detail-right">
             <div className="detail-right-top">
               <p className="detail-section-title">Qeydlər</p>
-              <div className="detail-mesajlar" ref={mesajlarRef}>
-                {gorulecekMesajlar.length === 0 ? (
+              <div className="detail-mesajlar" ref={commentsContainerRef}>
+                {visibleComments.length === 0 ? (
                   <p className="no-mesaj">Hələ qeyd yoxdur</p>
                 ) : (
-                  gorulecekMesajlar.map(m => (
+                  visibleComments.map(m => (
                     <div
                       key={m.id}
-                      className={`mesaj-item ${m.yazanLogin === currentUser.login ? 'oz-mesaj' : 'basqa-mesaj'}`}
+                      className={`mesaj-item ${m.authorLogin === currentUser.login ? 'oz-mesaj' : 'basqa-mesaj'}`}
                     >
                       <div className="mesaj-meta">
-                        <span className="mesaj-ad">{m.yazanAd}</span>
-                        <span className="mesaj-tarix">{m.tarix}</span>
+                        <span className="mesaj-ad">{m.authorName}</span>
+                        <span className="mesaj-tarix">{m.createdAt}</span>
                       </div>
                       <div className="mesaj-bubble-wrapper">
                         <div className="mesaj-metn">
-                          {m.metn}
-                          {m.fayllar && m.fayllar.length > 0 && (
+                          {m.text}
+                          {m.files && m.files.length > 0 && (
                             <div className="mesaj-fayllar">
-                              {m.fayllar.map((f, i) => (
+                              {m.files.map((f, i) => (
                                 <div key={i} className="mesaj-fayl-goster">
                                   {f.type.startsWith('image/') ? (
                                     <img src={f.base64} alt={f.name} className="mesaj-sekil" />
@@ -321,15 +321,15 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
                             </div>
                           )}
                         </div>
-                        {m.yazanLogin === currentUser.login && (
+                        {m.authorLogin === currentUser.login && (
                           <span
                             className="mesaj-qelem-icon"
-                            onClick={() => handleRedakteBaslat(m)}
+                            onClick={() => handleStartEdit(m)}
                             title="Redaktə et"
                           >✏️</span>
                         )}
                       </div>
-                      {m.redakteOlunub && (
+                      {m.isEdited && (
                         <span className="mesaj-redakte-yazisi">redaktə olunub</span>
                       )}
                     </div>
@@ -339,25 +339,25 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
             </div>
 
             <div className="detail-right-bottom">
-              {editingMesajId && (
+              {editingCommentId && (
                 <div className="redakte-xəbərdarlıq">
                   <span>✏️ Redaktə rejimi</span>
-                  <button onClick={() => { setEditingMesajId(null); setYeniMesaj('') }}>
+                  <button onClick={() => { setEditingCommentId(null); setNewComment('') }}>
                     <FaTimes /> Ləğv et
                   </button>
                 </div>
               )}
 
-              {mesajFayllar.length > 0 && (
+              {commentFiles.length > 0 && (
                 <div className="mesaj-fayllar-preview">
-                  {mesajFayllar.map((f, i) => (
+                  {commentFiles.map((f, i) => (
                     <div key={i} className="mesaj-fayl-item">
                       {f.type.startsWith('image/') ? (
                         <img src={f.base64} alt={f.name} className="mesaj-fayl-img" />
                       ) : (
                         <span className="mesaj-fayl-ad">{f.name}</span>
                       )}
-                      <button className="mesaj-fayl-sil" onClick={() => setMesajFayllar(prev => prev.filter((_, idx) => idx !== i))}>
+                      <button className="mesaj-fayl-sil" onClick={() => setCommentFiles(prev => prev.filter((_, idx) => idx !== i))}>
                         <FaTimes />
                       </button>
                     </div>
@@ -367,46 +367,46 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
 
               <div className="mesaj-yazma">
                 <textarea
-                  value={yeniMesaj}
-                  onChange={e => setYeniMesaj(e.target.value)}
+                  value={newComment}
+                  onChange={e => setNewComment(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder={editingMesajId ? "Redaktə edin..." : "Qeyd yazın... (Enter ilə göndər)"}
+                  placeholder={editingCommentId ? "Redaktə edin..." : "Qeyd yazın... (Enter ilə göndər)"}
                 />
-                {(myStatus || isVeren) && (
+                {(myStatus || isCreator) && (
                   <label className="mesaj-fayl-btn" title="Fayl əlavə et">
                     <FaPaperclip />
                     <input
                       type="file"
                       multiple
                       accept="image/*,.pdf,.doc,.docx"
-                      onChange={handleMesajFaylElave}
+                      onChange={handleCommentFileAdd}
                       style={{ display: 'none' }}
                     />
                   </label>
                 )}
-                <button className="mesaj-gonder-btn" onClick={handleGonder}>
-                  {editingMesajId ? 'Yenilə' : 'Göndər'}
+                <button className="mesaj-gonder-btn" onClick={handleSend}>
+                  {editingCommentId ? 'Yenilə' : 'Göndər'}
                 </button>
               </div>
             </div>
           </div>
         </div>
 
-        {icraModalAciq && (
-          <div className="icra-modal-overlay" onClick={() => setIcraModalAciq(false)}>
+        {isExecutionModalOpen && (
+          <div className="icra-modal-overlay" onClick={() => setIsExecutionModalOpen(false)}>
             <div className="icra-modal-box" onClick={e => e.stopPropagation()}>
               <h4 className="icra-modal-baslig">Tapşırığı icra etdiniz?</h4>
               <p className="icra-modal-metn">İstəsəniz icra sənədlərini əlavə edə bilərsiniz</p>
               <label className="icra-fayl-btn">
                 <FaPaperclip /> Fayl əlavə et
-                <input type="file" multiple onChange={handleIcraFaylElave} style={{ display: 'none' }} />
+                <input type="file" multiple onChange={handleExecutionFileAdd} style={{ display: 'none' }} />
               </label>
-              {icraFayllar.length > 0 && (
+              {executionFiles.length > 0 && (
                 <div className="icra-fayllar-list">
-                  {icraFayllar.map((f, i) => (
+                  {executionFiles.map((f, i) => (
                     <div key={i} className="icra-fayl-item">
                       <span>{f.name}</span>
-                      <button onClick={() => setIcraFayllar(prev => prev.filter((_, idx) => idx !== i))}>
+                      <button onClick={() => setExecutionFiles(prev => prev.filter((_, idx) => idx !== i))}>
                         <FaTimes />
                       </button>
                     </div>
@@ -414,10 +414,10 @@ function TaskDetailModal({ isOpen, onClose, task, currentUser, onUpdateTask }: T
                 </div>
               )}
               <div className="icra-modal-buttons">
-                <button className="icra-legv-btn" onClick={() => { setIcraModalAciq(false); setIcraFayllar([]) }}>
+                <button className="icra-legv-btn" onClick={() => { setIsExecutionModalOpen(false); setExecutionFiles([]) }}>
                   Ləğv et
                 </button>
-                <button className="icra-tedsiq-btn" onClick={handleIcraTedsiq}>
+                <button className="icra-tedsiq-btn" onClick={handleConfirmExecution}>
                   Təsdiqləyin
                 </button>
               </div>

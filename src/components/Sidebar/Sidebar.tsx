@@ -8,16 +8,16 @@ import {
   FaArrowRight,
   FaArrowLeft,
 } from "react-icons/fa";
-import { muessiselerAPI, mapMuessiseDto, getRoleDisplayName } from "../../services/api";
+import { institutionsAPI, mapInstitutionDto, getRoleDisplayName } from "../../services/api";
 import "./Sidebar.css";
 
 interface User {
   login: string;
-  parol: string;
-  rol: string;
-  adSoyad: string;
+  password: string;
+  role: string;
+  fullName: string;
   companyId?: string;
-  rutbe?: string;
+  rank?: string;
 }
 
 interface SidebarProps {
@@ -45,11 +45,11 @@ function Sidebar({
 
   useEffect(() => {
     if (!currentUser.companyId) return;
-    muessiselerAPI
+    institutionsAPI
       .getAll()
       .then((data: any[]) => {
         const m = (data || [])
-          .map(mapMuessiseDto)
+          .map(mapInstitutionDto)
           .find((x: any) => x.id === currentUser.companyId);
         if (m?.logo) setCompanyLogo(m.logo);
       })
@@ -57,7 +57,7 @@ function Sidebar({
   }, [currentUser.companyId]);
 
   const isAdmin =
-    currentUser.rol === "Admin" || currentUser.rol === "BolmeAdmin";
+    currentUser.role === "Admin" || currentUser.role === "DepartmentAdmin";
 
   const handleLogoutClick = () => {
     onLogout();
@@ -86,16 +86,16 @@ function Sidebar({
       {/* ===== HESAB ===== */}
       <div className="sidebar-account">
         <div className="sidebar-user-avatar">
-          {currentUser.adSoyad.charAt(0).toUpperCase()}
+          {currentUser.fullName.charAt(0).toUpperCase()}
         </div>
 
         {!isCollapsed && (
           <div className="sidebar-user-info">
             <span className="sidebar-user-name">
-              {currentUser.adSoyad}
+              {currentUser.fullName}
             </span>
             <span className="sidebar-user-rol">
-              {currentUser.rutbe || getRoleDisplayName(currentUser.rol)}
+              {currentUser.rank || getRoleDisplayName(currentUser.role)}
             </span>
           </div>
         )}

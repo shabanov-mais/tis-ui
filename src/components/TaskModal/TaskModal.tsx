@@ -6,14 +6,14 @@ import './TaskModal.css'
 interface User {
   id?: string
   login: string
-  parol: string
-  rol: string
-  adSoyad: string
+  password: string
+  role: string
+  fullName: string
   companyId?: string
-  bolmeId?: string
-  rutbe?: string
-  rutbeHerbidir?: boolean
-  rutbeIyerarxiyaSirasi?: number
+  departmentId?: string
+  rank?: string
+  isMilitaryRank?: boolean
+  rankHierarchyOrder?: number
 }
 interface TaskModalProps {
   isOpen: boolean
@@ -22,16 +22,18 @@ interface TaskModalProps {
   onSave: (task: NewTask) => void
 }
 
-export interface ShexsStatus {
+export interface AssigneeStatus {
   id?: string
   login: string
-  adSoyad: string
-  icraEdilib: boolean
+  fullName: string
+  isCompleted: boolean
   status?: 'gozlenir' | 'icrada' | 'tamamlandi'
-  nezaretci?: boolean
-  melumat?: boolean
-  vezife?: string
-  rutbe?: string
+  isObserver?: boolean
+  isInformational?: boolean
+  isInfoAcknowledged?: boolean
+  infoAcknowledgedAt?: string
+  position?: string
+  rank?: string
 }
 
 export interface FileData {
@@ -41,43 +43,43 @@ export interface FileData {
   base64: string
 }
 
-export interface Mesaj {
+export interface TaskComment {
   id: string
-  yazanLogin: string
-  yazanAd: string
-  metn: string
-  tarix: string
-  redakteOlunub?: boolean
+  authorLogin: string
+  authorName: string
+  text: string
+  createdAt: string
+  isEdited?: boolean
   replyToCommentId?: string
   replyToAuthorName?: string
   replyToText?: string
-  oxuyanlar?: string[]
-  silinib?: boolean
-  fayl?: {
+  readBy?: string[]
+  isDeleted?: boolean
+  file?: {
     name: string
     size: number
     type: string
     base64: string
   }
-  fayllar?: { name: string; base64: string; type: string; size?: number }[]
+  files?: { name: string; base64: string; type: string; size?: number }[]
 }
 export interface SubTask {
   id: string
-  ad: string
-  tamamlanib: boolean
+  title: string
+  isCompleted: boolean
   approvalStatus?: string
   reviewerId?: string
   submittedById?: string
   submittedAt?: string
   reviewedById?: string
   reviewedAt?: string
-  icraciId?: string
-  icraciAd?: string
-  icraciLogin?: string
-  icracilar?: { id: string; ad: string; login: string }[]
-  tamamlayanId?: string
-  tamamlayanAd?: string
-  tamamlayanLogin?: string
+  assigneeId?: string
+  assigneeName?: string
+  assigneeLogin?: string
+  assignees?: { id: string; name: string; login: string }[]
+  completedById?: string
+  completedByName?: string
+  completedByLogin?: string
 }
 export interface TaskRoutingHistoryStep {
   fromUserId: string
@@ -97,29 +99,29 @@ export interface TaskRoutingHistoryStep {
 }
 export interface NewTask {
   id: string
-  tapsirigAdi: string
-  qeyd: string
-  veren: string
-  verenLogin: string
-  secilmisShexsler: ShexsStatus[]
-  hazirkiIcracilar?: ShexsStatus[]
+  title: string
+  note: string
+  creatorName: string
+  creatorLogin: string
+  assignees: AssigneeStatus[]
+  currentAssignees?: AssigneeStatus[]
   deadline: string
-  fayllar: FileData[]
-  tarix: string
-  tamamlanib: boolean
-  tamamlanmaTarixi?: string
+  files: FileData[]
+  createdAt: string
+  isCompleted: boolean
+  completedAt?: string
   completionApprovalStatus?: string
   completionSubmittedById?: string
   completionSubmittedAt?: string
   completionReviewerId?: string
   completionReviewedById?: string
   completionReviewedAt?: string
-  mesajlar?: Mesaj[]
-  tecili?: boolean
-  altTapsiriglar?: SubTask[]
+  comments?: TaskComment[]
+  isUrgent?: boolean
+  subTasks?: SubTask[]
   routingHistory?: TaskRoutingHistoryStep[]
-  yeniMesaj?: boolean
-  oxumamislar?: string[]
+  hasNewMessage?: boolean
+  unreadByLogins?: string[]
 }
 
 const fileToBase64 = (file: File): Promise<string> => {
@@ -132,15 +134,15 @@ const fileToBase64 = (file: File): Promise<string> => {
 }
 
 function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
-  const [tapsirigAdi, setTapsirigAdi] = useState('')
-  const [qeyd, setQeyd] = useState('')
-  const [secilmisLoginler, setSecilmisLoginler] = useState<string[]>([])
+  const [title, setTitle] = useState('')
+  const [note, setNote] = useState('')
+  const [selectedLogins, setSelectedLogins] = useState<string[]>([])
   const [deadline, setDeadline] = useState('')
-  const [fayllar, setFayllar] = useState<FileData[]>([])
+  const [files, setFiles] = useState<FileData[]>([])
   const [users, setUsers] = useState<User[]>([])
-  const [xeta, setXeta] = useState('')
-  const [yuklenir, setYuklenir] = useState(false)
-  const [tecili, setTecili] = useState(false)
+  const [error, setError] = useState('')
+  const [isUploading, setIsUploading] = useState(false)
+  const [isUrgent, setIsUrgent] = useState(false)
 
   useEffect(() => {
     if (isOpen) {
@@ -157,49 +159,49 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
         })
         setUsers(others)
       }).catch(() => setUsers([]))
-      setTapsirigAdi('')
-      setQeyd('')
-      setSecilmisLoginler([])
+      setTitle('')
+      setNote('')
+      setSelectedLogins([])
       setDeadline('')
-      setFayllar([])
-      setXeta('')
-      setTecili(false)
+      setFiles([])
+      setError('')
+      setIsUrgent(false)
     }
-  }, [isOpen, currentUser.login, currentUser.bolmeId, currentUser.companyId])
+  }, [isOpen, currentUser.login, currentUser.departmentId, currentUser.companyId])
 
-  const toggleShexs = (login: string) => {
-    setSecilmisLoginler(prev =>
+  const togglePerson = (login: string) => {
+    setSelectedLogins(prev =>
       prev.includes(login) ? prev.filter(l => l !== login) : [...prev, login]
     )
   }
 
   const toggleAll = () => {
-    setSecilmisLoginler(
-      secilmisLoginler.length === users.length ? [] : users.map(u => u.login)
+    setSelectedLogins(
+      selectedLogins.length === users.length ? [] : users.map(u => u.login)
     )
   }
 
   const handleFileAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files) return
-    setYuklenir(true)
+    const selectedFiles = e.target.files
+    if (!selectedFiles) return
+    setIsUploading(true)
     const newFiles: FileData[] = []
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i]
       if (file.size > 2 * 1024 * 1024) {
-        setXeta(`"${file.name}" 2MB-dan böyükdür.`)
+        setError(`"${file.name}" 2MB-dan böyükdür.`)
         continue
       }
       const base64 = await fileToBase64(file)
       newFiles.push({ name: file.name, size: file.size, type: file.type, base64 })
     }
-    setFayllar(prev => [...prev, ...newFiles])
-    setYuklenir(false)
+    setFiles(prev => [...prev, ...newFiles])
+    setIsUploading(false)
     e.target.value = ''
   }
 
   const removeFile = (index: number) => {
-    setFayllar(prev => prev.filter((_, i) => i !== index))
+    setFiles(prev => prev.filter((_, i) => i !== index))
   }
 
   const formatFileSize = (bytes: number): string => {
@@ -209,27 +211,27 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
   }
 
   const handleSave = () => {
-    if (!tapsirigAdi.trim()) { setXeta('Tapşırığın adını daxil edin'); return }
-    if (secilmisLoginler.length === 0) { setXeta('Ən azı bir şəxs seçin'); return }
-    if (!deadline) { setXeta('Son tarixi seçin'); return }
+    if (!title.trim()) { setError('Tapşırığın adını daxil edin'); return }
+    if (selectedLogins.length === 0) { setError('Ən azı bir şəxs seçin'); return }
+    if (!deadline) { setError('Son tarixi seçin'); return }
 
-    const shexslerStatus: ShexsStatus[] = secilmisLoginler.map(login => {
+    const assigneeStatuses: AssigneeStatus[] = selectedLogins.map(login => {
       const user = users.find(u => u.login === login)
-      return { id: (user as any)?.id, login, adSoyad: user ? user.adSoyad : login, icraEdilib: false }
+      return { id: (user as any)?.id, login, fullName: user ? user.fullName : login, isCompleted: false }
     })
 
     const newTask: NewTask = {
       id: Date.now().toString(),
-      tapsirigAdi: tapsirigAdi.trim(),
-      qeyd: qeyd.trim(),
-      veren: currentUser.adSoyad,
-      verenLogin: currentUser.login,
-      secilmisShexsler: shexslerStatus,
+      title: title.trim(),
+      note: note.trim(),
+      creatorName: currentUser.fullName,
+      creatorLogin: currentUser.login,
+      assignees: assigneeStatuses,
       deadline,
-      fayllar,
-      tarix: new Date().toLocaleString('az-AZ'),
-      tamamlanib: false,
-      tecili
+      files,
+      createdAt: new Date().toLocaleString('az-AZ'),
+      isCompleted: false,
+      isUrgent
     }
 
     onSave(newTask)
@@ -257,8 +259,8 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
               <label>Tapşırığın adı *</label>
               <input
                 type="text"
-                value={tapsirigAdi}
-                onChange={e => setTapsirigAdi(e.target.value)}
+                value={title}
+                onChange={e => setTitle(e.target.value)}
                 placeholder="Tapşırığın adını daxil edin"
               />
             </div>
@@ -266,8 +268,8 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
             <div className="task-form-group">
               <label>Qeyd</label>
               <textarea
-                value={qeyd}
-                onChange={e => setQeyd(e.target.value)}
+                value={note}
+                onChange={e => setNote(e.target.value)}
                 placeholder="Əlavə qeydlər yazın..."
               />
             </div>
@@ -285,21 +287,21 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
               <label><FaCloudUploadAlt className="label-icon" /> Sənəd / Şəkil (max 2MB)</label>
               <div className="file-upload-area">
                 <label className="file-upload-btn">
-                  <FaCloudUploadAlt /> {yuklenir ? 'Yüklənir...' : 'Fayl seç'}
+                  <FaCloudUploadAlt /> {isUploading ? 'Yüklənir...' : 'Fayl seç'}
                   <input
                     type="file"
                     multiple
                     onChange={handleFileAdd}
                     style={{ display: 'none' }}
-                    disabled={yuklenir}
+                    disabled={isUploading}
                   />
                 </label>
                 <span className="file-hint">Bir neçə fayl seçə bilərsiniz</span>
               </div>
 
-              {fayllar.length > 0 && (
+              {files.length > 0 && (
                 <div className="files-list">
-                  {fayllar.map((file, index) => (
+                  {files.map((file, index) => (
                     <div key={index} className="file-item">
                       <div className="file-info">
                         <span className="file-name">{file.name}</span>
@@ -314,13 +316,13 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
               )}
             </div>
 
-            {xeta && <p className="task-form-error">{xeta}</p>}
+            {error && <p className="task-form-error">{error}</p>}
           </div>
 
           {/* SAĞ */}
           <div className="task-modal-right">
             <div className="task-form-group" style={{ height: '100%' }}>
-              <label>Tapşırıq qoyulan şəxslər * ({secilmisLoginler.length} seçilib)</label>
+              <label>Tapşırıq qoyulan şəxslər * ({selectedLogins.length} seçilib)</label>
               <div className="shexsler-list" style={{ maxHeight: '100%' }}>
                 {users.length === 0 ? (
                   <p className="no-users">
@@ -331,7 +333,7 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
                     <div className="shexs-item select-all" onClick={toggleAll}>
                       <input
                         type="checkbox"
-                        checked={secilmisLoginler.length === users.length && users.length > 0}
+                        checked={selectedLogins.length === users.length && users.length > 0}
                         readOnly
                       />
                       <span className="shexs-name">Hamısını seç</span>
@@ -339,18 +341,18 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
                     {users.map(user => (
                       <div
                         key={user.login}
-                        className={`shexs-item ${secilmisLoginler.includes(user.login) ? 'selected' : ''}`}
-                        onClick={() => toggleShexs(user.login)}
+                        className={`shexs-item ${selectedLogins.includes(user.login) ? 'selected' : ''}`}
+                        onClick={() => togglePerson(user.login)}
                       >
                         <input
                           type="checkbox"
-                          checked={secilmisLoginler.includes(user.login)}
+                          checked={selectedLogins.includes(user.login)}
                           readOnly
                         />
-                        <span className="shexs-name">{user.adSoyad}</span>
+                        <span className="shexs-name">{user.fullName}</span>
                         <span className="shexs-rol">
-                          {getRoleDisplayName(user.rol)}
-                          {user.rutbe ? ` • ${user.rutbe}` : ''}
+                          {getRoleDisplayName(user.role)}
+                          {user.rank ? ` • ${user.rank}` : ''}
                         </span>
                       </div>
                     ))}
@@ -367,12 +369,12 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
           <div className="task-footer-left">
             <div className="veren-info">
               <span className="veren-label">Tapşırığı icra edən:</span>
-              <span className="veren-ad">{currentUser.adSoyad}</span>
-              <span className="veren-rol">{getRoleDisplayName(currentUser.rol)}</span>
+              <span className="veren-ad">{currentUser.fullName}</span>
+              <span className="veren-rol">{getRoleDisplayName(currentUser.role)}</span>
             </div>
             <button
-              className={`tecili-btn ${tecili ? 'aktiv' : ''}`}
-              onClick={() => setTecili(!tecili)}
+              className={`tecili-btn ${isUrgent ? 'aktiv' : ''}`}
+              onClick={() => setIsUrgent(!isUrgent)}
             >
               🔴 Təcili
             </button>

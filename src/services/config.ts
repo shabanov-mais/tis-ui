@@ -8,7 +8,7 @@ export const STORAGE_KEYS = {
   TOKEN: 'token',
   USERS: 'users',
   TASKS: 'tasks',
-  ELANLAR: 'elanlar',
+  ANNOUNCEMENTS: 'elanlar',
   ACTIVITY_LOG: 'activityLog',
   CURRENT_USER: 'currentUser'
 }

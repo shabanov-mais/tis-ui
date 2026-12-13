@@ -1,15 +1,15 @@
 import { useState, useEffect } from 'react'
 import { FaTimes, FaCloudUploadAlt, FaTrash, FaCalendarAlt } from 'react-icons/fa'
-import type { NewTask, FileData, ShexsStatus } from '../TaskModal/TaskModal'
+import type { NewTask, FileData, AssigneeStatus } from '../TaskModal/TaskModal'
 import { usersAPI, mapUserDto, getRoleDisplayName } from '../../services/api'
 import './EditTaskModal.css'
 
 interface User {
   id?: string
   login: string
-  parol: string
-  rol: string
-  adSoyad: string
+  password: string
+  role: string
+  fullName: string
 }
 
 interface EditTaskModalProps {
@@ -30,23 +30,23 @@ const fileToBase64 = (file: File): Promise<string> => {
 }
 
 function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskModalProps) {
-  const [editAd, setEditAd] = useState('')
-  const [editQeyd, setEditQeyd] = useState('')
+  const [editTitle, setEditTitle] = useState('')
+  const [editNote, setEditNote] = useState('')
   const [editDeadline, setEditDeadline] = useState('')
-  const [editFayllar, setEditFayllar] = useState<FileData[]>([])
-  const [editShexsler, setEditShexsler] = useState<ShexsStatus[]>([])
+  const [editFiles, setEditFiles] = useState<FileData[]>([])
+  const [editAssignees, setEditAssignees] = useState<AssigneeStatus[]>([])
   const [allUsers, setAllUsers] = useState<User[]>([])
-  const [yuklenir, setYuklenir] = useState(false)
-  const [xeta, setXeta] = useState('')
+  const [isUploading, setIsUploading] = useState(false)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     if (isOpen && task) {
-      setEditAd(task.tapsirigAdi)
-      setEditQeyd(task.qeyd)
+      setEditTitle(task.title)
+      setEditNote(task.note)
       setEditDeadline(task.deadline)
-      setEditFayllar([...task.fayllar])
-      setEditShexsler([...task.secilmisShexsler])
-      setXeta('')
+      setEditFiles([...task.files])
+      setEditAssignees([...task.assignees])
+      setError('')
       usersAPI.getAll().then((data: any[]) => {
         const others = (data || []).map(mapUserDto).filter((u: any) => u.login !== currentUser.login)
         setAllUsers(others as User[])
@@ -56,58 +56,58 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
 
   if (!isOpen || !task) return null
 
-  const toggleShexs = (user: User) => {
-    const exists = editShexsler.find(s => s.login === user.login)
+  const togglePerson = (user: User) => {
+    const exists = editAssignees.find(s => s.login === user.login)
     if (exists) {
-      if (editShexsler.length === 1) return
-      setEditShexsler(prev => prev.filter(s => s.login !== user.login))
+      if (editAssignees.length === 1) return
+      setEditAssignees(prev => prev.filter(s => s.login !== user.login))
     } else {
-      setEditShexsler(prev => [...prev, {
+      setEditAssignees(prev => [...prev, {
         id: user.id,
         login: user.login,
-        adSoyad: user.adSoyad,
-        icraEdilib: false,
+        fullName: user.fullName,
+        isCompleted: false,
         status: 'gozlenir' as const
       }])
     }
   }
 
   const toggleAll = () => {
-    if (editShexsler.length === allUsers.length) {
+    if (editAssignees.length === allUsers.length) {
       if (allUsers.length === 1) return
-      setEditShexsler([])
+      setEditAssignees([])
     } else {
-      setEditShexsler(allUsers.map(u => ({
+      setEditAssignees(allUsers.map(u => ({
         id: u.id,
         login: u.login,
-        adSoyad: u.adSoyad,
-        icraEdilib: false,
+        fullName: u.fullName,
+        isCompleted: false,
         status: 'gozlenir' as const
       })))
     }
   }
 
   const handleFileAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files) return
-    setYuklenir(true)
+    const selectedFiles = e.target.files
+    if (!selectedFiles) return
+    setIsUploading(true)
     const newFiles: FileData[] = []
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i]
       if (file.size > 2 * 1024 * 1024) {
-        setXeta(`"${file.name}" 2MB-dan böyükdür`)
+        setError(`"${file.name}" 2MB-dan böyükdür`)
         continue
       }
       const base64 = await fileToBase64(file)
       newFiles.push({ name: file.name, size: file.size, type: file.type, base64 })
     }
-    setEditFayllar(prev => [...prev, ...newFiles])
-    setYuklenir(false)
+    setEditFiles(prev => [...prev, ...newFiles])
+    setIsUploading(false)
     e.target.value = ''
   }
 
   const removeFile = (index: number) => {
-    setEditFayllar(prev => prev.filter((_, i) => i !== index))
+    setEditFiles(prev => prev.filter((_, i) => i !== index))
   }
 
   const formatFileSize = (bytes: number): string => {
@@ -117,17 +117,17 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
   }
 
   const handleSave = () => {
-    if (!editAd.trim()) { setXeta('Tapşırığın adını daxil edin'); return }
-    if (!editDeadline) { setXeta('Son tarixi seçin'); return }
-    if (editShexsler.length === 0) { setXeta('Ən azı bir icraçı seçin'); return }
+    if (!editTitle.trim()) { setError('Tapşırığın adını daxil edin'); return }
+    if (!editDeadline) { setError('Son tarixi seçin'); return }
+    if (editAssignees.length === 0) { setError('Ən azı bir icraçı seçin'); return }
 
     const updatedTask: NewTask = {
       ...task,
-      tapsirigAdi: editAd.trim(),
-      qeyd: editQeyd.trim(),
+      title: editTitle.trim(),
+      note: editNote.trim(),
       deadline: editDeadline,
-      fayllar: editFayllar,
-      secilmisShexsler: editShexsler
+      files: editFiles,
+      assignees: editAssignees
     }
 
     onSave(updatedTask)
@@ -153,8 +153,8 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
               <label>Tapşırığın adı *</label>
               <input
                 type="text"
-                value={editAd}
-                onChange={e => setEditAd(e.target.value)}
+                value={editTitle}
+                onChange={e => setEditTitle(e.target.value)}
                 placeholder="Tapşırığın adını daxil edin"
               />
             </div>
@@ -162,8 +162,8 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
             <div className="task-form-group">
               <label>Qeyd</label>
               <textarea
-                value={editQeyd}
-                onChange={e => setEditQeyd(e.target.value)}
+                value={editNote}
+                onChange={e => setEditNote(e.target.value)}
                 placeholder="Əlavə qeydlər yazın..."
               />
             </div>
@@ -181,21 +181,21 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
               <label><FaCloudUploadAlt className="label-icon" /> Sənəd / Şəkil (max 2MB)</label>
               <div className="file-upload-area">
                 <label className="file-upload-btn">
-                  <FaCloudUploadAlt /> {yuklenir ? 'Yüklənir...' : 'Fayl seç'}
+                  <FaCloudUploadAlt /> {isUploading ? 'Yüklənir...' : 'Fayl seç'}
                   <input
                     type="file"
                     multiple
                     onChange={handleFileAdd}
                     style={{ display: 'none' }}
-                    disabled={yuklenir}
+                    disabled={isUploading}
                   />
                 </label>
                 <span className="file-hint">Bir neçə fayl seçə bilərsiniz</span>
               </div>
 
-              {editFayllar.length > 0 && (
+              {editFiles.length > 0 && (
                 <div className="files-list">
-                  {editFayllar.map((file, index) => (
+                  {editFiles.map((file, index) => (
                     <div key={index} className="file-item">
                       <div className="file-info">
                         <span className="file-name">{file.name}</span>
@@ -210,13 +210,13 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
               )}
             </div>
 
-            {xeta && <p className="task-form-error">{xeta}</p>}
+            {error && <p className="task-form-error">{error}</p>}
           </div>
 
           {/* SAĞ - ŞƏXSLƏR */}
           <div className="task-modal-right">
             <div className="task-form-group" style={{ height: '100%' }}>
-              <label>İcraçılar * ({editShexsler.length} seçilib)</label>
+              <label>İcraçılar * ({editAssignees.length} seçilib)</label>
               <div className="shexsler-list" style={{ maxHeight: '100%' }}>
                 {allUsers.length === 0 ? (
                   <p className="no-users">Başqa istifadəçi yoxdur</p>
@@ -225,22 +225,22 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
                     <div className="shexs-item select-all" onClick={toggleAll}>
                       <input
                         type="checkbox"
-                        checked={editShexsler.length === allUsers.length && allUsers.length > 0}
+                        checked={editAssignees.length === allUsers.length && allUsers.length > 0}
                         readOnly
                       />
                       <span className="shexs-name">Hamısını seç</span>
                     </div>
                     {allUsers.map(user => {
-                      const selected = editShexsler.some(s => s.login === user.login)
+                      const selected = editAssignees.some(s => s.login === user.login)
                       return (
                         <div
                           key={user.login}
                           className={`shexs-item ${selected ? 'selected' : ''}`}
-                          onClick={() => toggleShexs(user)}
+                          onClick={() => togglePerson(user)}
                         >
                           <input type="checkbox" checked={selected} readOnly />
-                          <span className="shexs-name">{user.adSoyad}</span>
-                          <span className="shexs-rol">{getRoleDisplayName(user.rol)}</span>
+                          <span className="shexs-name">{user.fullName}</span>
+                          <span className="shexs-rol">{getRoleDisplayName(user.role)}</span>
                         </div>
                       )
                     })}
@@ -257,8 +257,8 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
           <div className="task-footer-left">
             <div className="veren-info">
               <span className="veren-label">Verən:</span>
-              <span className="veren-ad">{currentUser.adSoyad}</span>
-              <span className="veren-rol">{getRoleDisplayName(currentUser.rol)}</span>
+              <span className="veren-ad">{currentUser.fullName}</span>
+              <span className="veren-rol">{getRoleDisplayName(currentUser.role)}</span>
             </div>
           </div>
           <div className="task-footer-right">

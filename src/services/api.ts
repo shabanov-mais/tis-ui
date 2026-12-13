@@ -39,45 +39,78 @@ export const getToken = (): string | null => localStorage.getItem("token");
 export const setToken = (token: string) => localStorage.setItem("token", token);
 export const removeToken = () => localStorage.removeItem("token");
 
-// USER MAPPER вЂ” backend PascalCase в†’ frontend camelCase
+export type UserRole =
+  | "SuperAdmin"
+  | "Admin"
+  | "DepartmentAdmin"
+  | "Deputy"
+  | "Employee";
+
+const LEGACY_ROLE_MAP: Record<string, UserRole> = {
+  "İşçi": "Employee",
+  "Müavin": "Deputy",
+  BolmeAdmin: "DepartmentAdmin",
+  Employee: "Employee",
+  Deputy: "Deputy",
+  DepartmentAdmin: "DepartmentAdmin",
+  Admin: "Admin",
+  SuperAdmin: "SuperAdmin",
+};
+
+export const normalizeUserRole = (role?: string): UserRole => {
+  if (!role) return "Employee";
+  return LEGACY_ROLE_MAP[role] || "Employee";
+};
+
+// USER MAPPER — backend DTO → frontend User
 export const mapUserDto = (dto: any) => ({
   id: (dto.id || dto.Id)?.toString() || undefined,
   login: dto.username || dto.Username || dto.login || "",
-  parol: "",
-  rol: dto.role || dto.Role || dto.rol || "Д°ЕџГ§i",
-  adSoyad: dto.fullName || dto.FullName || dto.adSoyad || "",
+  password: "",
+  role: normalizeUserRole(dto.role || dto.Role || dto.rol),
+  fullName: dto.fullName || dto.FullName || dto.adSoyad || "",
   companyId:
-    (dto.muessiseId || dto.MuessiseId || dto.companyId)?.toString() ||
+    (dto.institutionId || dto.InstitutionId || dto.companyId)?.toString() ||
     undefined,
-  bolmeId: (dto.bolmeId || dto.BolmeId)?.toString() || undefined,
-  ataAdi: dto.ataAdi || dto.AtaAdi || undefined,
-  rutbe: dto.rutbe || dto.Rutbe || undefined,
-  rutbeHerbidir: dto.rutbeHerbidir ?? dto.RutbeHerbidir ?? undefined,
-  rutbeIyerarxiyaSirasi:
-    dto.rutbeIyerarxiyaSirasi ?? dto.RutbeIyerarxiyaSirasi ?? undefined,
-  vezife: dto.vezife || dto.Vezife || undefined,
+  departmentId:
+    (dto.departmentId || dto.DepartmentId || dto.bolmeId)?.toString() ||
+    undefined,
+  fatherName: dto.fatherName || dto.FatherName || dto.ataAdi || undefined,
+  rank: dto.rank || dto.Rank || dto.rutbe || undefined,
+  isMilitaryRank:
+    dto.isMilitaryRank ?? dto.IsMilitaryRank ?? dto.rutbeHerbidir ?? undefined,
+  rankHierarchyOrder:
+    dto.rankHierarchyOrder ??
+    dto.RankHierarchyOrder ??
+    dto.rutbeIyerarxiyaSirasi ??
+    undefined,
+  position: dto.position || dto.Position || dto.vezife || undefined,
 });
 
 export const getRoleDisplayName = (role?: string) => {
-  if (role === "BolmeAdmin") return "B\u00f6lm\u0259 r\u0259hb\u0259ri";
-  if (role === "Admin") return "M\u00fc\u0259ssis\u0259 r\u0259hb\u0259ri";
-  return role || "";
+  if (!role) return "";
+  const mapped = LEGACY_ROLE_MAP[role];
+  if (mapped === "DepartmentAdmin") return "B\u00f6lm\u0259 r\u0259hb\u0259ri";
+  if (mapped === "Admin") return "M\u00fc\u0259ssis\u0259 r\u0259hb\u0259ri";
+  if (mapped === "Deputy") return "M\u00fcavin";
+  if (mapped === "Employee") return "\u0130\u015f\u00e7i";
+  return mapped || role;
 };
 
 type DelegationUser = {
   id?: string;
-  rol?: string;
+  role?: string;
   companyId?: string;
-  bolmeId?: string;
-  rutbe?: string;
-  rutbeHerbidir?: boolean;
-  rutbeIyerarxiyaSirasi?: number;
+  departmentId?: string;
+  rank?: string;
+  isMilitaryRank?: boolean;
+  rankHierarchyOrder?: number;
 };
 
 const administrativeRank: Record<string, number> = {
   SuperAdmin: 3,
   Admin: 2,
-  BolmeAdmin: 1,
+  DepartmentAdmin: 1,
 };
 
 // Filters the picker; the API remains authoritative for delegation permission.
@@ -86,26 +119,48 @@ export const canDelegateTaskTo = (
   target: DelegationUser,
 ) => {
   if (assigner.id && assigner.id === target.id) return true;
-  if (assigner.rol === "SuperAdmin") return true;
+  const assignerRole = assigner.role ? normalizeUserRole(assigner.role) : "";
+  const targetRole = target.role ? normalizeUserRole(target.role) : "";
+  if (assignerRole === "SuperAdmin") return true;
 
-  const assignerRoleRank = administrativeRank[assigner.rol || ""] || 0;
-  const targetRoleRank = administrativeRank[target.rol || ""] || 0;
+  const assignerRoleRank = administrativeRank[assignerRole] || 0;
+  const targetRoleRank = administrativeRank[targetRole] || 0;
   if (assignerRoleRank > targetRoleRank) {
-    if (assigner.rol === "Admin") {
+    if (assignerRole === "Admin") {
       return Boolean(
         assigner.companyId &&
           assigner.companyId === target.companyId,
       );
     }
 
-    if (assigner.rol === "BolmeAdmin") {
+    if (assignerRole === "DepartmentAdmin") {
       return Boolean(
         assigner.companyId &&
           assigner.companyId === target.companyId &&
-          assigner.bolmeId &&
-          assigner.bolmeId === target.bolmeId,
+          assigner.departmentId &&
+          assigner.departmentId === target.departmentId,
       );
     }
+  }
+
+  // Military superiority within the same department (mirrors backend):
+  // an Employee with a higher military rank can delegate to a lower-ranked
+  // Employee in the same department; civilian/no rank counts as lowest.
+  if (
+    assignerRole === "Employee" &&
+    targetRole === "Employee" &&
+    assigner.companyId &&
+    assigner.companyId === target.companyId &&
+    assigner.departmentId &&
+    assigner.departmentId === target.departmentId
+  ) {
+    if (!assigner.isMilitaryRank || assigner.rankHierarchyOrder == null) {
+      return false;
+    }
+    const targetOrder = target.isMilitaryRank
+      ? target.rankHierarchyOrder
+      : undefined;
+    return targetOrder == null || assigner.rankHierarchyOrder > targetOrder;
   }
 
   return false;
@@ -124,26 +179,28 @@ const mapTaskItemStatus = (
 const mapTaskAssigneeDto = (a: any) => ({
   id: (a.UserId || a.userId)?.toString(),
   login: a.Login || a.login || "",
-  adSoyad: a.FullName || a.fullName || "",
-  vezife: a.Position || a.position || undefined,
-  rutbe: a.Rank || a.rank || undefined,
-  icraEdilib: (a.Status || a.status) === "Completed",
+  fullName: a.FullName || a.fullName || "",
+  position: a.Position || a.position || undefined,
+  rank: a.Rank || a.rank || undefined,
+  isCompleted: (a.Status || a.status) === "Completed",
   status: mapTaskItemStatus(a.Status || a.status),
-  nezaretci: a.IsNezaretci || a.isNezaretci || false,
-  melumat: a.IsMelumat || a.isMelumat || false,
+  isObserver: a.isObserver ?? a.IsObserver ?? false,
+  isInformational: a.isInformational ?? a.IsInformational ?? false,
+  isInfoAcknowledged: a.isInfoAcknowledged ?? a.IsInfoAcknowledged ?? false,
+  infoAcknowledgedAt: a.infoAcknowledgedAt ?? a.InfoAcknowledgedAt ?? undefined,
 });
 
-// TASK MAPPER вЂ” backend TaskResponseDto в†’ frontend NewTask
+// TASK MAPPER — backend TaskResponseDto → frontend NewTask
 export const mapTaskDto = (dto: any) => ({
   id: (dto.Id || dto.id || "").toString(),
-  tapsirigAdi: dto.Title || dto.title || "",
-  qeyd: dto.Note || dto.note || dto.Description || dto.description || "",
-  veren: dto.CreatorName || dto.creatorName || "",
-  verenLogin: dto.CreatorLogin || dto.creatorLogin || "",
-  secilmisShexsler: (dto.Assignees || dto.assignees || []).map(
+  title: dto.Title || dto.title || "",
+  note: dto.Note || dto.note || dto.Description || dto.description || "",
+  creatorName: dto.CreatorName || dto.creatorName || "",
+  creatorLogin: dto.CreatorLogin || dto.creatorLogin || "",
+  assignees: (dto.Assignees || dto.assignees || []).map(
     mapTaskAssigneeDto,
   ),
-  hazirkiIcracilar: (
+  currentAssignees: (
     dto.CurrentAssignees ||
     dto.currentAssignees ||
     []
@@ -181,18 +238,18 @@ export const mapTaskDto = (dto: any) => ({
     dto.Deadline || dto.deadline
       ? new Date(dto.Deadline || dto.deadline).toISOString().split("T")[0]
       : "",
-  fayllar: (dto.Files || dto.files || []).map((f: any) => ({
+  files: (dto.Files || dto.files || []).map((f: any) => ({
     name: f.FileName || f.fileName || "",
     size: Number(f.FileSize || f.fileSize || 0),
     type: f.ContentType || f.contentType || "",
     base64: f.Base64Data || f.base64Data || "",
   })),
-  tarix:
+  createdAt:
     dto.CreatedAt || dto.createdAt
       ? formatApiDateTime(dto.CreatedAt || dto.createdAt)
       : new Date().toLocaleString("az-AZ"),
-  tamamlanib: dto.IsCompleted || dto.isCompleted || false,
-  tamamlanmaTarixi:
+  isCompleted: dto.IsCompleted || dto.isCompleted || false,
+  completedAt:
     dto.CompletedAt || dto.completedAt
       ? formatApiDateTime(dto.CompletedAt || dto.completedAt)
       : undefined,
@@ -202,12 +259,12 @@ export const mapTaskDto = (dto: any) => ({
   completionReviewerId: (dto.CompletionReviewerId || dto.completionReviewerId)?.toString() || undefined,
   completionReviewedById: (dto.CompletionReviewedById || dto.completionReviewedById)?.toString() || undefined,
   completionReviewedAt: dto.CompletionReviewedAt || dto.completionReviewedAt || undefined,
-  mesajlar: (dto.Comments || dto.comments || []).map((c: any) => ({
+  comments: (dto.Comments || dto.comments || []).map((c: any) => ({
     id: (c.Id || c.id || "").toString(),
-    yazanLogin: c.AuthorLogin || c.authorLogin || "",
-    yazanAd: c.AuthorName || c.authorName || "",
-    metn: c.Text || c.text || "",
-    fayl: c.FileName || c.fileName
+    authorLogin: c.AuthorLogin || c.authorLogin || "",
+    authorName: c.AuthorName || c.authorName || "",
+    text: c.Text || c.text || "",
+    file: c.FileName || c.fileName
       ? {
           name: c.FileName || c.fileName,
           size: Number(c.FileSize || c.fileSize || 0),
@@ -218,19 +275,19 @@ export const mapTaskDto = (dto: any) => ({
     replyToCommentId: c.ReplyToCommentId || c.replyToCommentId || undefined,
     replyToAuthorName: c.ReplyToAuthorName || c.replyToAuthorName || undefined,
     replyToText: c.ReplyToText || c.replyToText || undefined,
-    oxuyanlar: c.ReadBy || c.readBy || [],
-    silinib: c.IsDeleted ?? c.isDeleted ?? false,
-    tarix:
+    readBy: c.ReadBy || c.readBy || [],
+    isDeleted: c.IsDeleted ?? c.isDeleted ?? false,
+    createdAt:
       c.CreatedAt || c.createdAt
         ? formatApiDateTime(c.CreatedAt || c.createdAt)
         : "",
   })),
-  tecili: (dto.Priority || dto.priority) === "Critical",
-  oxumamislar: dto.Oxumamislar || dto.oxumamislar || [],
-  altTapsiriglar: (dto.SubTasks || dto.subTasks || []).map((s: any) => ({
+  isUrgent: (dto.Priority || dto.priority) === "Critical",
+  unreadByLogins: dto.unreadByLogins || dto.UnreadByLogins || [],
+  subTasks: (dto.SubTasks || dto.subTasks || []).map((s: any) => ({
     id: (s.Id || s.id || "").toString(),
-    ad: s.Title || s.title || "",
-    tamamlanib: s.IsCompleted ?? s.isCompleted ?? false,
+    title: s.Title || s.title || "",
+    isCompleted: s.IsCompleted ?? s.isCompleted ?? false,
     approvalStatus: s.ApprovalStatus || s.approvalStatus || "NotSubmitted",
     reviewerId: (s.ReviewerId || s.reviewerId)?.toString() || undefined,
     submittedById:
@@ -239,39 +296,39 @@ export const mapTaskDto = (dto: any) => ({
     reviewedById:
       (s.ReviewedById || s.reviewedById)?.toString() || undefined,
     reviewedAt: s.ReviewedAt || s.reviewedAt || undefined,
-    icraciId: (s.AssigneeId || s.assigneeId || "").toString() || undefined,
-    icraciAd: s.AssigneeName || s.assigneeName || undefined,
-    icraciLogin: s.AssigneeLogin || s.assigneeLogin || undefined,
-    icracilar: (s.Assignees || s.assignees || []).map((a: any) => ({
+    assigneeId: (s.AssigneeId || s.assigneeId || "").toString() || undefined,
+    assigneeName: s.AssigneeName || s.assigneeName || undefined,
+    assigneeLogin: s.AssigneeLogin || s.assigneeLogin || undefined,
+    assignees: (s.Assignees || s.assignees || []).map((a: any) => ({
       id: (a.UserId || a.userId || "").toString(),
-      ad: a.FullName || a.fullName || "",
+      name: a.FullName || a.fullName || "",
       login: a.Login || a.login || "",
     })),
-    tamamlayanId: (s.CompletedById || s.completedById || "").toString() || undefined,
-    tamamlayanAd: s.CompletedByName || s.completedByName || undefined,
-    tamamlayanLogin: s.CompletedByLogin || s.completedByLogin || undefined,
+    completedById: (s.CompletedById || s.completedById || "").toString() || undefined,
+    completedByName: s.CompletedByName || s.completedByName || undefined,
+    completedByLogin: s.CompletedByLogin || s.completedByLogin || undefined,
   })),
 });
 
-// ANNOUNCEMENT MAPPER вЂ” backend AnnouncementDto в†’ frontend Elan
+// ANNOUNCEMENT MAPPER — backend AnnouncementDto → frontend Announcement
 export const mapAnnouncementDto = (dto: any) => ({
   id: (dto.Id || dto.id || "").toString(),
-  baslig: dto.Title || dto.title || "",
-  metn: dto.Text || dto.text || "",
-  yaranmaTarixi:
+  title: dto.Title || dto.title || "",
+  text: dto.Text || dto.text || "",
+  createdAt:
     dto.CreatedAt || dto.createdAt
       ? formatApiDateTime(dto.CreatedAt || dto.createdAt)
       : "",
-  oxuyanlar: dto.ReadByLogins || dto.readByLogins || [],
-  alicilar:
+  readByLogins: dto.ReadByLogins || dto.readByLogins || [],
+  recipients:
     dto.IsForAll || dto.isForAll
       ? ("hamisi" as const)
       : dto.Recipients || dto.recipients || [],
-  gonderenLogin: dto.CreatorLogin || dto.creatorLogin || "",
-  gonderenAd: dto.CreatorLogin || dto.creatorLogin || "",
-  gonderenRol: "",
+  senderLogin: dto.CreatorLogin || dto.creatorLogin || "",
+  senderName: dto.CreatorLogin || dto.creatorLogin || "",
+  senderRole: "",
   companyId: undefined as string | undefined,
-  bolmeId: undefined as string | undefined,
+  departmentId: undefined as string | undefined,
 });
 
 export const mapNotificationDto = (dto: any) => ({
@@ -339,10 +396,10 @@ const request = async (endpoint: string, options: RequestInit = {}) => {
 
 // AUTH
 export const authAPI = {
-  login: async (login: string, parol: string) =>
+  login: async (login: string, password: string) =>
     request("/auth/login", {
       method: "POST",
-      body: JSON.stringify({ username: login, password: parol }),
+      body: JSON.stringify({ username: login, password }),
     }),
   register: async (dto: any) =>
     request("/auth/register", { method: "POST", body: JSON.stringify(dto) }),
@@ -357,7 +414,13 @@ export const authAPI = {
 
 // Д°STД°FADЖЏГ‡Д°LЖЏR
 export const usersAPI = {
-  getAll: async () => request("/users"),
+  getAll: async (filters?: { institutionId?: string; departmentId?: string }) => {
+    const params = new URLSearchParams();
+    if (filters?.institutionId) params.set("institutionId", filters.institutionId);
+    if (filters?.departmentId) params.set("departmentId", filters.departmentId);
+    const query = params.toString();
+    return request(query ? `/users?${query}` : "/users");
+  },
   create: async (user: any) =>
     request("/users", { method: "POST", body: JSON.stringify(user) }),
   update: async (id: string, data: any) =>
@@ -384,16 +447,16 @@ export const tasksAPI = {
   },
   create: async (task: any) => {
     const dto = {
-      Title: task.tapsirigAdi,
-      Note: task.qeyd || "",
-      Priority: task.tecili ? 3 : 1,
-      AssigneeIds: (task.secilmisShexsler || [])
+      Title: task.title,
+      Note: task.note || "",
+      Priority: task.isUrgent ? 3 : 1,
+      AssigneeIds: (task.assignees || [])
         .map((s: any) => s.id)
         .filter(Boolean),
       Deadline: task.deadline
         ? new Date(task.deadline + "T00:00:00").toISOString()
         : null,
-      Files: (task.fayllar || []).map((f: any) => ({
+      Files: (task.files || []).map((f: any) => ({
         FileName: f.name,
         FileSize: f.size,
         ContentType: f.type,
@@ -412,16 +475,20 @@ export const tasksAPI = {
   },
   update: async (id: string, data: any) => {
     const dto: any = {
-      Title: data.tapsirigAdi || data.Title || "",
-      Note: data.qeyd ?? data.Note ?? "",
-      Priority: data.tecili ? 3 : 1,
-      Assignees: (data.secilmisShexsler || [])
+      Title: data.title || data.Title || "",
+      Note: data.note ?? data.Note ?? "",
+      Priority: data.isUrgent ? 3 : 1,
+      Assignees: (data.assignees || [])
         .filter((s: any) => s.id)
-        .map((s: any) => ({ Id: s.id, IsNezaretci: s.nezaretci || false })),
+        .map((s: any) => ({
+          id: s.id,
+          isObserver: Boolean(s.isObserver),
+          isInformational: Boolean(s.isInformational),
+        })),
       Deadline: data.deadline
         ? new Date(data.deadline + "T00:00:00").toISOString()
         : null,
-      Files: (data.fayllar || []).map((f: any) => ({
+      Files: (data.files || []).map((f: any) => ({
         FileName: f.name,
         FileSize: f.size,
         ContentType: f.type,
@@ -463,6 +530,10 @@ export const tasksAPI = {
       method: "PATCH",
       body: JSON.stringify(status),
     }),
+  acknowledgeInfo: async (id: string) => {
+    requireTaskGuid(id);
+    return request(`/tasks/${id}/acknowledge-info`, { method: "PATCH" });
+  },
   addComment: async (
     id: string,
     text: string,
@@ -533,8 +604,8 @@ export const tasksAPI = {
   },
 };
 
-// ELANLAR (Announcements)
-export const elanlarAPI = {
+// ANNOUNCEMENTS
+export const announcementsAPI = {
   getAll: async () => {
     const data = await request("/announcements");
     return (data || []).map(mapAnnouncementDto);
@@ -543,12 +614,12 @@ export const elanlarAPI = {
     const data = await request("/announcements/all");
     return (data || []).map(mapAnnouncementDto);
   },
-  create: async (elan: any) => {
+  create: async (announcement: any) => {
     const dto = {
-      Title: elan.baslig,
-      Text: elan.metn,
-      IsForAll: elan.alicilar === "hamisi",
-      RecipientLogins: elan.alicilar !== "hamisi" ? elan.alicilar : [],
+      Title: announcement.title,
+      Text: announcement.text,
+      IsForAll: announcement.recipients === "hamisi",
+      RecipientLogins: announcement.recipients !== "hamisi" ? announcement.recipients : [],
     };
     const result = await request("/announcements", {
       method: "POST",
@@ -587,70 +658,73 @@ export const notificationsAPI = {
     request("/notifications/clear-all", { method: "DELETE" }),
 };
 
-// MГњЖЏSSД°SЖЏLЖЏR
-export const mapMuessiseDto = (dto: any) => ({
+// INSTITUTIONS & DEPARTMENTS
+export const mapInstitutionDto = (dto: any) => ({
   id: (dto.Id || dto.id || "").toString(),
-  ad: dto.Ad || dto.ad || "",
+  name: dto.name || dto.Name || "",
   adminLogin: dto.AdminUsername || dto.adminUsername || "",
-  yaranmaTarixi:
-    dto.YaranmaTarixi || dto.yaranmaTarixi
-      ? new Date(dto.YaranmaTarixi || dto.yaranmaTarixi).toLocaleDateString(
-          "az-AZ",
-        )
+  createdAt:
+    dto.createdAt || dto.CreatedAt
+      ? new Date(dto.createdAt || dto.CreatedAt).toLocaleDateString("az-AZ")
       : "",
-  userCount: dto.UserCount || dto.userCount || 0,
-  bolmeCount: dto.BolmeCount || dto.bolmeCount || 0,
+  userCount: dto.UserCount ?? dto.userCount ?? 0,
+  departmentCount: dto.departmentCount ?? dto.DepartmentCount ?? 0,
   logo: dto.Logo || dto.logo || undefined,
 });
 
-export const mapBolmeDto = (dto: any) => ({
+export const mapDepartmentDto = (dto: any) => ({
   id: (dto.Id || dto.id || "").toString(),
-  ad: dto.Ad || dto.ad || "",
-  companyId: (dto.MuessiseId || dto.muessiseId || "").toString(),
+  name: dto.name || dto.Name || "",
+  companyId: (dto.institutionId || dto.InstitutionId || "").toString(),
+  institutionName: dto.institutionName || dto.InstitutionName || undefined,
   adminLogin: dto.AdminUsername || dto.adminUsername || undefined,
-  userCount: dto.UserCount || dto.userCount || 0,
+  userCount: dto.UserCount ?? dto.userCount ?? 0,
 });
 
-export const muessiselerAPI = {
-  getAll: async () => request("/muessiseler"),
-  getById: async (id: string) => request(`/muessiseler/${id}`),
+export const institutionsAPI = {
+  getAll: async () => request("/institutions"),
+  getById: async (id: string) => request(`/institutions/${id}`),
   create: async (dto: any) =>
-    request("/muessiseler", { method: "POST", body: JSON.stringify(dto) }),
+    request("/institutions", { method: "POST", body: JSON.stringify(dto) }),
   update: async (id: string, dto: any) =>
-    request(`/muessiseler/${id}`, { method: "PUT", body: JSON.stringify(dto) }),
+    request(`/institutions/${id}`, { method: "PUT", body: JSON.stringify(dto) }),
   delete: async (id: string) =>
-    request(`/muessiseler/${id}`, { method: "DELETE" }),
+    request(`/institutions/${id}`, { method: "DELETE" }),
 };
 
-export const bolmelerAPI = {
-  getAll: async (muessiseId?: string) =>
-    request(muessiseId ? `/bolmeler?muessiseId=${muessiseId}` : "/bolmeler"),
+export const departmentsAPI = {
+  getAll: async (institutionId?: string) =>
+    request(
+      institutionId
+        ? `/departments?institutionId=${institutionId}`
+        : "/departments",
+    ),
   create: async (dto: any) =>
-    request("/bolmeler", { method: "POST", body: JSON.stringify(dto) }),
+    request("/departments", { method: "POST", body: JSON.stringify(dto) }),
   update: async (id: string, dto: any) =>
-    request(`/bolmeler/${id}`, { method: "PUT", body: JSON.stringify(dto) }),
+    request(`/departments/${id}`, { method: "PUT", body: JSON.stringify(dto) }),
   delete: async (id: string) =>
-    request(`/bolmeler/${id}`, { method: "DELETE" }),
+    request(`/departments/${id}`, { method: "DELETE" }),
 };
 
-// AKTД°VLД°K JURNALI
+// ACTIVITY LOG
 export const logsAPI = {
   getAll: async () => request("/activitylog"),
   create: async (log: any) =>
     request("/activitylog", { method: "POST", body: JSON.stringify(log) }),
 };
 
-// QEYDLЖЏR
+// NOTES
 const mapNoteDto = (dto: any) => ({
   id: (dto.Id || dto.id || "").toString(),
-  metn: dto.Metn || dto.metn || "",
-  notlar: dto.Notlar || dto.notlar || "",
-  tamamlanib: dto.Tamamlanib ?? dto.tamamlanib ?? false,
-  yaranmaTarixi: dto.YaranmaTarixi || dto.yaranmaTarixi || "",
-  tarixAktiv: dto.TarixAktiv ?? dto.tarixAktiv ?? false,
-  saatAktiv: dto.SaatAktiv ?? dto.saatAktiv ?? false,
-  tarix: dto.Tarix || dto.tarix || undefined,
-  saat: dto.Saat || dto.saat || undefined,
+  text: dto.text ?? dto.Text ?? "",
+  details: dto.details ?? dto.Details ?? "",
+  isCompleted: dto.isCompleted ?? dto.IsCompleted ?? false,
+  createdAt: dto.createdAt ?? dto.CreatedAt ?? "",
+  isDateEnabled: dto.isDateEnabled ?? dto.IsDateEnabled ?? false,
+  isTimeEnabled: dto.isTimeEnabled ?? dto.IsTimeEnabled ?? false,
+  date: dto.date ?? dto.Date ?? undefined,
+  time: dto.time ?? dto.Time ?? undefined,
 });
 
 export const notesAPI = {
@@ -660,13 +734,13 @@ export const notesAPI = {
   },
   create: async (_login: string, note: any) => {
     const dto = {
-      Metn: note.metn || "",
-      Notlar: note.notlar || "",
-      Tamamlanib: note.tamamlanib ?? false,
-      TarixAktiv: note.tarixAktiv ?? false,
-      SaatAktiv: note.saatAktiv ?? false,
-      Tarix: note.tarix || null,
-      Saat: note.saat || null,
+      text: note.text || "",
+      details: note.details || "",
+      isCompleted: note.isCompleted ?? false,
+      isDateEnabled: note.isDateEnabled ?? false,
+      isTimeEnabled: note.isTimeEnabled ?? false,
+      date: note.date || null,
+      time: note.time || null,
     };
     const result = await request("/notes", {
       method: "POST",
@@ -676,13 +750,13 @@ export const notesAPI = {
   },
   update: async (_login: string, id: string, data: any) => {
     const dto = {
-      Metn: data.metn || "",
-      Notlar: data.notlar || "",
-      Tamamlanib: data.tamamlanib ?? false,
-      TarixAktiv: data.tarixAktiv ?? false,
-      SaatAktiv: data.saatAktiv ?? false,
-      Tarix: data.tarix || null,
-      Saat: data.saat || null,
+      text: data.text || "",
+      details: data.details || "",
+      isCompleted: data.isCompleted ?? false,
+      isDateEnabled: data.isDateEnabled ?? false,
+      isTimeEnabled: data.isTimeEnabled ?? false,
+      date: data.date || null,
+      time: data.time || null,
     };
     const result = await request(`/notes/${id}`, {
       method: "PUT",

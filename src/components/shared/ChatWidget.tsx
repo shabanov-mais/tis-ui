@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { usersAPI, mapUserDto, muessiselerAPI, bolmelerAPI, mapMuessiseDto, mapBolmeDto, getRoleDisplayName } from "../../services/api";
+import { usersAPI, mapUserDto, institutionsAPI, departmentsAPI, mapInstitutionDto, mapDepartmentDto, getRoleDisplayName } from "../../services/api";
 import {
   FaComments,
   FaTimes,
@@ -34,13 +34,13 @@ import "./ChatWidget.css";
 
 interface User {
   login: string;
-  parol: string;
-  rol: string;
-  adSoyad: string;
+  password: string;
+  role: string;
+  fullName: string;
   companyId?: string;
-  bolmeId?: string;
-  rutbe?: string;
-  vezife?: string;
+  departmentId?: string;
+  rank?: string;
+  position?: string;
 }
 
 interface ChatWidgetProps {
@@ -64,8 +64,8 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
-  const [muessiseler, setMuessiseler] = useState<{ id: string; ad: string }[]>([]);
-  const [bolmeler, setBolmeler] = useState<{ id: string; ad: string }[]>([]);
+  const [institutions, setInstitutions] = useState<{ id: string; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const msgInputRef = useRef<HTMLInputElement>(null);
@@ -92,12 +92,12 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
       );
     }).catch(() => setAllUsers([]));
 
-    muessiselerAPI.getAll().then((data: any[]) => {
-      setMuessiseler((data || []).map(mapMuessiseDto).map((m: any) => ({ id: m.id, ad: m.ad })));
+    institutionsAPI.getAll().then((data: any[]) => {
+      setInstitutions((data || []).map(mapInstitutionDto).map((m: any) => ({ id: m.id, name: m.name })));
     }).catch(() => {});
 
-    bolmelerAPI.getAll().then((data: any[]) => {
-      setBolmeler((data || []).map(mapBolmeDto).map((b: any) => ({ id: b.id, ad: b.ad })));
+    departmentsAPI.getAll().then((data: any[]) => {
+      setDepartments((data || []).map(mapDepartmentDto).map((b: any) => ({ id: b.id, name: b.name })));
     }).catch(() => {});
   }, [currentUser.login]);
 
@@ -139,9 +139,9 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
     if (!search.trim()) return true;
     const q = search.toLowerCase();
     return (
-      u.adSoyad.toLowerCase().includes(q) ||
+      u.fullName.toLowerCase().includes(q) ||
       u.login.toLowerCase().includes(q) ||
-      u.rol.toLowerCase().includes(q)
+      u.role.toLowerCase().includes(q)
     );
   });
 
@@ -173,11 +173,11 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
     } else {
       try {
         await sendMessage({
-          gonderenLogin: currentUser.login,
-          gonderenAd: currentUser.adSoyad,
-          alanLogin: selectedUser.login,
-          alanAd: selectedUser.adSoyad,
-          metn: newMessage.trim(),
+          senderLogin: currentUser.login,
+          senderName: currentUser.fullName,
+          receiverLogin: selectedUser.login,
+          receiverName: selectedUser.fullName,
+          text: newMessage.trim(),
           replyToMessageId: replyingTo?.id,
         })
         setNewMessage("")
@@ -191,7 +191,7 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
   const handleStartEdit = (msg: ChatMessage) => {
     setEditingMsgId(msg.id);
     setReplyingTo(null);
-    setNewMessage(msg.metn);
+    setNewMessage(msg.text);
     setTimeout(() => msgInputRef.current?.focus(), 50);
   };
 
@@ -221,13 +221,13 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
     });
     try {
       await sendMessage({
-        gonderenLogin: currentUser.login,
-        gonderenAd: currentUser.adSoyad,
-        alanLogin: selectedUser.login,
-        alanAd: selectedUser.adSoyad,
-        metn: `📎 ${file.name}`,
+        senderLogin: currentUser.login,
+        senderName: currentUser.fullName,
+        receiverLogin: selectedUser.login,
+        receiverName: selectedUser.fullName,
+        text: `📎 ${file.name}`,
         replyToMessageId: replyingTo?.id,
-        fayl: { name: file.name, type: file.type, base64 },
+        file: { name: file.name, type: file.type, base64 },
       })
       setReplyingTo(null);
       e.target.value = "";
@@ -244,24 +244,24 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
   };
 
   const getCompanyName = (companyId?: string) =>
-    !companyId ? "" : muessiseler.find((m) => m.id === companyId)?.ad ?? "";
+    !companyId ? "" : institutions.find((m) => m.id === companyId)?.name ?? "";
 
-  const getBolmeName = (bolmeId?: string) =>
-    !bolmeId ? "" : bolmeler.find((b) => b.id === bolmeId)?.ad ?? "";
+  const getDepartmentName = (departmentId?: string) =>
+    !departmentId ? "" : departments.find((b) => b.id === departmentId)?.name ?? "";
 
   const getUserLine1 = (user: User) => {
-    const parts = [getRoleDisplayName(user.rol)];
-    if (user.rutbe) parts.push(user.rutbe);
-    if (user.vezife) parts.push(user.vezife);
+    const parts = [getRoleDisplayName(user.role)];
+    if (user.rank) parts.push(user.rank);
+    if (user.position) parts.push(user.position);
     return parts.join(" • ");
   };
 
   const getUserLine2 = (user: User) => {
     const parts = [];
     const company = getCompanyName(user.companyId);
-    const bolme = getBolmeName(user.bolmeId);
+    const department = getDepartmentName(user.departmentId);
     if (company) parts.push(company);
-    if (bolme) parts.push(bolme);
+    if (department) parts.push(department);
     return parts.join(" • ");
   };
 
@@ -328,7 +328,7 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
           )}
           {view === "chat" && selectedUser ? (
             <div className="chat-header-user">
-              <span className="chat-header-name">{selectedUser.adSoyad}</span>
+              <span className="chat-header-name">{selectedUser.fullName}</span>
               <span className="chat-header-status">
                 {onlineUsers.has(selectedUser.login) ? (
                   <><FaCircle className="online-dot" /> Online</>
@@ -378,14 +378,14 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
                 {getUsersWithChats().map(({ user, lastMsg, unread }) => (
                   <div key={user.login} className="chat-user-item" onClick={() => openChat(user)}>
                     <div className="chat-user-avatar">
-                      {user.adSoyad.charAt(0).toUpperCase()}
+                      {user.fullName.charAt(0).toUpperCase()}
                       <span className={`chat-user-dot ${onlineUsers.has(user.login) ? "online" : "offline"}`} />
                     </div>
                     <div className="chat-user-info">
-                      <span className="chat-user-name">{user.adSoyad}</span>
+                      <span className="chat-user-name">{user.fullName}</span>
                       <span className="chat-user-meta">{getUserLine1(user)}</span>
                       {getUserLine2(user) && <span className="chat-user-meta">{getUserLine2(user)}</span>}
-                      <span className="chat-user-last">{lastMsg?.metn}</span>
+                      <span className="chat-user-last">{lastMsg?.text}</span>
                     </div>
                     {unread > 0 && <span className="chat-user-unread">{unread}</span>}
                   </div>
@@ -402,11 +402,11 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
                   filteredUsers.map((user) => (
                     <div key={user.login} className="chat-user-item" onClick={() => openChat(user)}>
                       <div className="chat-user-avatar">
-                        {user.adSoyad.charAt(0).toUpperCase()}
+                        {user.fullName.charAt(0).toUpperCase()}
                         <span className={`chat-user-dot ${onlineUsers.has(user.login) ? "online" : "offline"}`} />
                       </div>
                       <div className="chat-user-info">
-                        <span className="chat-user-name">{user.adSoyad}</span>
+                        <span className="chat-user-name">{user.fullName}</span>
                         <span className="chat-user-meta">{getUserLine1(user)}</span>
                         {getUserLine2(user) && <span className="chat-user-meta">{getUserLine2(user)}</span>}
                       </div>
@@ -436,7 +436,7 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
               messages.map((msg) => (
                 <div
                   key={msg.id}
-                  className={`chat-msg ${msg.gonderenLogin === currentUser.login ? "chat-msg-mine" : "chat-msg-other"}`}
+                  className={`chat-msg ${msg.senderLogin === currentUser.login ? "chat-msg-mine" : "chat-msg-other"}`}
                 >
                   {msg.replyToMessageId && (
                     <div className="chat-msg-reply-quote">
@@ -448,19 +448,19 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
                       </span>
                     </div>
                   )}
-                  {msg.fayl && msg.fayl.type.startsWith("image/") ? (
-                    <img src={msg.fayl.base64} alt={msg.fayl.name} className="chat-msg-img" />
-                  ) : msg.fayl ? (
-                    <a href={msg.fayl.base64} download={msg.fayl.name} className="chat-msg-file">
-                      📎 {msg.fayl.name}
+                  {msg.file && msg.file.type.startsWith("image/") ? (
+                    <img src={msg.file.base64} alt={msg.file.name} className="chat-msg-img" />
+                  ) : msg.file ? (
+                    <a href={msg.file.base64} download={msg.file.name} className="chat-msg-file">
+                      📎 {msg.file.name}
                     </a>
                   ) : (
                     <div className="chat-msg-metn-row">
                       <span className="chat-msg-text">
-                        {msg.metn}
-                        {msg.redakte && <span className="chat-msg-redakte"> ✎</span>}
+                        {msg.text}
+                        {msg.isEdited && <span className="chat-msg-redakte"> ✎</span>}
                       </span>
-                      {msg.gonderenLogin === currentUser.login && (
+                      {msg.senderLogin === currentUser.login && (
                         <button
                           className="chat-msg-edit-btn"
                           onClick={() => handleStartEdit(msg)}
@@ -472,7 +472,7 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
                     </div>
                   )}
                   <div className="chat-msg-footer">
-                    <span className="chat-msg-time">{msg.tarix}</span>
+                    <span className="chat-msg-time">{msg.createdAt}</span>
                     <button
                       className="chat-msg-reply-btn"
                       onClick={() => handleReply(msg)}
@@ -481,9 +481,9 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
                     >
                       <FaReply />
                     </button>
-                    {msg.gonderenLogin === currentUser.login && (
+                    {msg.senderLogin === currentUser.login && (
                       <>
-                        {msg.oxundu ? (
+                        {msg.isRead ? (
                           <FaCheckDouble className="chat-msg-read" />
                         ) : (
                           <FaCheck className="chat-msg-unread" />
@@ -511,8 +511,8 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
             {replyingTo && (
               <div className="chat-reply-indicator">
                 <div className="chat-reply-preview">
-                  <span>Cavab: {replyingTo.gonderenAd}</span>
-                  <span>{replyingTo.metn || replyingTo.fayl?.name || "Fayl"}</span>
+                  <span>Cavab: {replyingTo.senderName}</span>
+                  <span>{replyingTo.text || replyingTo.file?.name || "Fayl"}</span>
                 </div>
                 <button
                   type="button"

@@ -2,8 +2,8 @@ import { useState, useEffect } from 'react'
 import Login from './components/Login/Login'
 import Dashboard from './components/Dashboard/Dashboard'
 import SuperAdminPanel from './components/SuperAdminPanel/SuperAdminPanel'
-import MuessiseAdminPanel from './components/MuessiseAdminPanel/MuessiseAdminPanel'
-import BolmeAdminPanel from './components/BolmeAdminPanel/BolmeAdminPanel'
+import InstitutionAdminPanel from './components/InstitutionAdminPanel/InstitutionAdminPanel'
+import DepartmentAdminPanel from './components/DepartmentAdminPanel/DepartmentAdminPanel'
 import ChatWidget from './components/shared/ChatWidget'
 import NotificationCenter from './components/shared/NotificationCenter'
 import AppDialogHost from './components/shared/AppDialogHost'
@@ -21,7 +21,8 @@ function App() {
   const saved = localStorage.getItem('currentUser')
   if (saved) {
     try {
-      setCurrentUser(JSON.parse(saved))
+      const parsed = JSON.parse(saved)
+      setCurrentUser(mapUserDto(parsed) as User)
       setAdminInDashboard(true)
     } catch { /* ignore */ }
   }
@@ -59,7 +60,7 @@ function App() {
   }
 
   const renderPanel = () => {
-    if (currentUser.rol === 'SuperAdmin') {
+    if (currentUser.role === 'SuperAdmin') {
       return (
         <SuperAdminPanel
           currentUser={currentUser}
@@ -68,7 +69,7 @@ function App() {
       )
     }
 
-    if (currentUser.rol === 'Admin') {
+    if (currentUser.role === 'Admin') {
       if (adminInDashboard) {
         return (
           <Dashboard
@@ -79,7 +80,7 @@ function App() {
         )
       }
       return (
-        <MuessiseAdminPanel
+        <InstitutionAdminPanel
           currentUser={currentUser}
           onLogout={handleLogout}
           onGoToDashboard={() => setAdminInDashboard(true)}
@@ -87,7 +88,7 @@ function App() {
       )
     }
 
-    if (currentUser.rol === 'BolmeAdmin') {
+    if (currentUser.role === 'DepartmentAdmin') {
       if (adminInDashboard) {
         return (
           <Dashboard
@@ -98,7 +99,7 @@ function App() {
         )
       }
       return (
-        <BolmeAdminPanel
+        <DepartmentAdminPanel
           currentUser={currentUser}
           onLogout={handleLogout}
           onGoToDashboard={() => setAdminInDashboard(true)}
@@ -118,8 +119,8 @@ function App() {
   return (
     <>
       {renderPanel()}
-      {(currentUser.rol === 'SuperAdmin' ||
-        ((currentUser.rol === 'Admin' || currentUser.rol === 'BolmeAdmin') && !adminInDashboard)) && (
+      {(currentUser.role === 'SuperAdmin' ||
+        ((currentUser.role === 'Admin' || currentUser.role === 'DepartmentAdmin') && !adminInDashboard)) && (
         <NotificationCenter />
       )}
       <ChatWidget currentUser={currentUser} />

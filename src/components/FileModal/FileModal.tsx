@@ -13,11 +13,11 @@ interface FileData {
 interface FileModalProps {
   isOpen: boolean
   onClose: () => void
-  fayllar: FileData[]
-  tapsirigAdi: string
+  files: FileData[]
+  taskTitle: string
 }
 
-function FileModal({ isOpen, onClose, fayllar, tapsirigAdi }: FileModalProps) {
+function FileModal({ isOpen, onClose, files, taskTitle }: FileModalProps) {
 
   // Fayl ölçüsünü oxunaqlı formatda göstər
   const formatFileSize = (bytes: number): string => {
@@ -54,7 +54,7 @@ function FileModal({ isOpen, onClose, fayllar, tapsirigAdi }: FileModalProps) {
         <div className="file-modal-header">
           <div className="file-modal-title">
             <h3>Sənədlər</h3>
-            <span className="file-modal-subtitle">{tapsirigAdi}</span>
+            <span className="file-modal-subtitle">{taskTitle}</span>
           </div>
           <button className="file-modal-close" onClick={onClose}>
             <FaTimes />
@@ -63,11 +63,11 @@ function FileModal({ isOpen, onClose, fayllar, tapsirigAdi }: FileModalProps) {
 
         {/* FAYL SİYAHISI */}
         <div className="file-modal-body">
-          {fayllar.length === 0 ? (
+          {files.length === 0 ? (
             <p className="no-files">Bu tapşırığa fayl əlavə olunmayıb</p>
           ) : (
             <div className="file-download-list">
-              {fayllar.map((file, index) => (
+              {files.map((file, index) => (
                 <div key={index} className="file-download-item">
                   <div className="file-download-left">
                     {getFileIcon(file.type)}

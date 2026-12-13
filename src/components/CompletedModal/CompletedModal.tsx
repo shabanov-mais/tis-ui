@@ -5,9 +5,9 @@ import './CompletedModal.css'
 
 interface User {
   login: string
-  parol: string
-  rol: string
-  adSoyad: string
+  password: string
+  role: string
+  fullName: string
 }
 
 interface CompletedModalProps {
@@ -19,32 +19,32 @@ interface CompletedModalProps {
 }
 
 function CompletedModal({ isOpen, onClose, completedTasks, currentUser, onTaskClick }: CompletedModalProps) {
-  const [adAxtaris, setAdAxtaris] = useState('')
-  const [qeydAxtaris, setQeydAxtaris] = useState('')
+  const [titleSearch, setTitleSearch] = useState('')
+  const [noteSearch, setNoteSearch] = useState('')
 
   if (!isOpen) return null
 
-  const getEtiket = (task: NewTask): string => {
-    const meneQoyulan = task.secilmisShexsler.some(s => s.login === currentUser.login)
-    const menimQoydugum = task.verenLogin === currentUser.login
-    if (meneQoyulan && menimQoydugum) return 'Özünə qoymusan'
-    if (meneQoyulan) return 'Sənə qoyulub'
+  const getLabel = (task: NewTask): string => {
+    const assignedToMe = task.assignees.some(s => s.login === currentUser.login)
+    const createdByMe = task.creatorLogin === currentUser.login
+    if (assignedToMe && createdByMe) return 'Özünə qoymusan'
+    if (assignedToMe) return 'Sənə qoyulub'
     return 'Sən qoymusan'
   }
 
-  const getEtiketClass = (task: NewTask): string => {
-    const meneQoyulan = task.secilmisShexsler.some(s => s.login === currentUser.login)
-    const menimQoydugum = task.verenLogin === currentUser.login
-    if (meneQoyulan && menimQoydugum) return 'etiket-ozune'
-    if (meneQoyulan) return 'etiket-sene'
+  const getLabelClass = (task: NewTask): string => {
+    const assignedToMe = task.assignees.some(s => s.login === currentUser.login)
+    const createdByMe = task.creatorLogin === currentUser.login
+    if (assignedToMe && createdByMe) return 'etiket-ozune'
+    if (assignedToMe) return 'etiket-sene'
     return 'etiket-sen'
   }
 
   // Filtrləmə - ad və qeydə görə
   const filteredTasks = completedTasks.filter(task => {
-    const adUygun = task.tapsirigAdi.toLowerCase().includes(adAxtaris.toLowerCase())
-    const qeydUygun = task.qeyd.toLowerCase().includes(qeydAxtaris.toLowerCase())
-    return adUygun && qeydUygun
+    const titleMatches = task.title.toLowerCase().includes(titleSearch.toLowerCase())
+    const noteMatches = task.note.toLowerCase().includes(noteSearch.toLowerCase())
+    return titleMatches && noteMatches
   })
 
   return (
@@ -70,12 +70,12 @@ function CompletedModal({ isOpen, onClose, completedTasks, currentUser, onTaskCl
               <FaSearch className="axtaris-icon" />
               <input
                 type="text"
-                value={adAxtaris}
-                onChange={e => setAdAxtaris(e.target.value)}
+                value={titleSearch}
+                onChange={e => setTitleSearch(e.target.value)}
                 placeholder="Tapşırıq adına görə axtar..."
               />
-              {adAxtaris && (
-                <button className="axtaris-temizle" onClick={() => setAdAxtaris('')}>
+              {titleSearch && (
+                <button className="axtaris-temizle" onClick={() => setTitleSearch('')}>
                   <FaTimes />
                 </button>
               )}
@@ -87,12 +87,12 @@ function CompletedModal({ isOpen, onClose, completedTasks, currentUser, onTaskCl
               <FaSearch className="axtaris-icon" />
               <input
                 type="text"
-                value={qeydAxtaris}
-                onChange={e => setQeydAxtaris(e.target.value)}
+                value={noteSearch}
+                onChange={e => setNoteSearch(e.target.value)}
                 placeholder="Qeydə görə axtar..."
               />
-              {qeydAxtaris && (
-                <button className="axtaris-temizle" onClick={() => setQeydAxtaris('')}>
+              {noteSearch && (
+                <button className="axtaris-temizle" onClick={() => setNoteSearch('')}>
                   <FaTimes />
                 </button>
               )}
@@ -100,7 +100,7 @@ function CompletedModal({ isOpen, onClose, completedTasks, currentUser, onTaskCl
           </div>
 
           {/* NƏTİCƏ SAYI */}
-          {(adAxtaris || qeydAxtaris) && (
+          {(titleSearch || noteSearch) && (
             <p className="axtaris-netice">
               {filteredTasks.length} nəticə tapıldı
             </p>
@@ -129,50 +129,50 @@ function CompletedModal({ isOpen, onClose, completedTasks, currentUser, onTaskCl
                 >
                   <div className="completed-item-header">
                     <FaCheckCircle className="completed-check-icon" />
-                    <span className="completed-item-ad">{task.tapsirigAdi}</span>
-                    <span className={`etiket ${getEtiketClass(task)}`}>
-                      {getEtiket(task)}
+                    <span className="completed-item-ad">{task.title}</span>
+                    <span className={`etiket ${getLabelClass(task)}`}>
+                      {getLabel(task)}
                     </span>
                   </div>
 
                   <div className="completed-item-details">
                     <div className="completed-detail-row">
                       <span className="completed-label">Verən:</span>
-                      <span className="completed-value">{task.veren}</span>
+                      <span className="completed-value">{task.creatorName}</span>
                     </div>
                     <div className="completed-detail-row">
                       <span className="completed-label">Son tarix:</span>
                       <span className="completed-value">{task.deadline}</span>
                     </div>
-                    {task.tamamlanmaTarixi && (
+                    {task.completedAt && (
                       <div className="completed-detail-row">
                         <span className="completed-label">Tamamlandı:</span>
-                        <span className="completed-value green">{task.tamamlanmaTarixi}</span>
+                        <span className="completed-value green">{task.completedAt}</span>
                       </div>
                     )}
-                    {task.qeyd && (
+                    {task.note && (
                       <div className="completed-detail-row">
                         <span className="completed-label">Qeyd:</span>
-                        <span className="completed-value">{task.qeyd}</span>
+                        <span className="completed-value">{task.note}</span>
                       </div>
                     )}
                     <div className="completed-detail-row">
                       <span className="completed-label">İcraçılar:</span>
                       <div className="completed-shexsler">
-                        {task.secilmisShexsler.map(s => (
+                        {task.assignees.map(s => (
                           <div
                             key={s.login}
                             className={`completed-kvadrat status-${s.status || 'gozlenir'}`}
                           >
-                            {s.adSoyad}
+                            {s.fullName}
                           </div>
                         ))}
                       </div>
                     </div>
-                    {task.mesajlar && task.mesajlar.length > 0 && (
+                    {task.comments && task.comments.length > 0 && (
                       <div className="completed-detail-row">
                         <span className="completed-label">Qeydlər:</span>
-                        <span className="completed-value">{task.mesajlar.length} qeyd var</span>
+                        <span className="completed-value">{task.comments.length} qeyd var</span>
                       </div>
                     )}
                   </div>

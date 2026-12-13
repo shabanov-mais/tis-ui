@@ -4,14 +4,14 @@ import './NoteDetailModal.css'
 
 interface Note {
   id: string
-  metn: string
-  notlar: string
-  tamamlanib: boolean
-  yaranmaTarixi: string
-  tarixAktiv?: boolean
-  saatAktiv?: boolean
-  tarix?: string
-  saat?: string
+  text: string
+  details: string
+  isCompleted: boolean
+  createdAt: string
+  isDateEnabled?: boolean
+  isTimeEnabled?: boolean
+  date?: string
+  time?: string
 }
 
 interface NoteDetailModalProps {
@@ -22,21 +22,21 @@ interface NoteDetailModalProps {
 }
 
 function NoteDetailModal({ isOpen, onClose, note, onSave }: NoteDetailModalProps) {
-  const [metn, setMetn] = useState('')
-  const [notlar, setNotlar] = useState('')
-  const [tarixAktiv, setTarixAktiv] = useState(false)
-  const [saatAktiv, setSaatAktiv] = useState(false)
-  const [tarix, setTarix] = useState('')
-  const [saat, setSaat] = useState('')
+  const [text, setText] = useState('')
+  const [details, setDetails] = useState('')
+  const [isDateEnabled, setIsDateEnabled] = useState(false)
+  const [isTimeEnabled, setIsTimeEnabled] = useState(false)
+  const [date, setDate] = useState('')
+  const [time, setTime] = useState('')
 
   useEffect(() => {
     if (note) {
-      setMetn(note.metn || '')
-      setNotlar(note.notlar || '')
-      setTarixAktiv(note.tarixAktiv || false)
-      setSaatAktiv(note.saatAktiv || false)
-      setTarix(note.tarix || '')
-      setSaat(note.saat || '')
+      setText(note.text || '')
+      setDetails(note.details || '')
+      setIsDateEnabled(note.isDateEnabled || false)
+      setIsTimeEnabled(note.isTimeEnabled || false)
+      setDate(note.date || '')
+      setTime(note.time || '')
     }
   }, [note])
 
@@ -45,12 +45,12 @@ function NoteDetailModal({ isOpen, onClose, note, onSave }: NoteDetailModalProps
   const handleSave = () => {
     const updatedNote: Note = {
       ...note,
-      metn: metn || note.metn,
-      notlar: notlar.trim(),
-      tarixAktiv,
-      saatAktiv,
-      tarix: tarixAktiv ? tarix : '',
-      saat: saatAktiv ? saat : ''
+      text: text || note.text,
+      details: details.trim(),
+      isDateEnabled,
+      isTimeEnabled,
+      date: isDateEnabled ? date : '',
+      time: isTimeEnabled ? time : ''
     }
     onSave(updatedNote)
     onClose()
@@ -74,14 +74,14 @@ function NoteDetailModal({ isOpen, onClose, note, onSave }: NoteDetailModalProps
           <input
             className="note-detail-metn-input"
             type="text"
-            value={metn}
-            onChange={e => setMetn(e.target.value)}
+            value={text}
+            onChange={e => setText(e.target.value)}
             placeholder="Qeyd"
           />
           <textarea
             className="note-detail-notlar-input"
-            value={notlar}
-            onChange={e => setNotlar(e.target.value)}
+            value={details}
+            onChange={e => setDetails(e.target.value)}
             placeholder="Notlar"
           />
         </div>
@@ -98,19 +98,19 @@ function NoteDetailModal({ isOpen, onClose, note, onSave }: NoteDetailModalProps
               <span>Tarih</span>
             </div>
             <div className="note-detail-row-right">
-              {tarixAktiv && (
+              {isDateEnabled && (
                 <input
                   type="date"
                   className="note-detail-date-input"
-                  value={tarix}
-                  onChange={e => setTarix(e.target.value)}
+                  value={date}
+                  onChange={e => setDate(e.target.value)}
                 />
               )}
               <div
-                className={`note-toggle ${tarixAktiv ? 'aktiv' : ''}`}
+                className={`note-toggle ${isDateEnabled ? 'aktiv' : ''}`}
                 onClick={() => {
-                  setTarixAktiv(!tarixAktiv)
-                  if (tarixAktiv) setSaatAktiv(false)
+                  setIsDateEnabled(!isDateEnabled)
+                  if (isDateEnabled) setIsTimeEnabled(false)
                 }}
               >
                 <div className="note-toggle-circle" />
@@ -118,7 +118,7 @@ function NoteDetailModal({ isOpen, onClose, note, onSave }: NoteDetailModalProps
             </div>
           </div>
 
-          <div className={`note-detail-row ${!tarixAktiv ? 'disabled' : ''}`}>
+          <div className={`note-detail-row ${!isDateEnabled ? 'disabled' : ''}`}>
             <div className="note-detail-row-left">
               <div className="note-detail-row-icon saat">
                 <FaClock />
@@ -126,19 +126,19 @@ function NoteDetailModal({ isOpen, onClose, note, onSave }: NoteDetailModalProps
               <span>Saat</span>
             </div>
             <div className="note-detail-row-right">
-              {saatAktiv && tarixAktiv && (
+              {isTimeEnabled && isDateEnabled && (
                 <input
                   type="time"
                   className="note-detail-date-input"
-                  value={saat}
-                  onChange={e => setSaat(e.target.value)}
+                  value={time}
+                  onChange={e => setTime(e.target.value)}
                 />
               )}
               <div
-                className={`note-toggle ${saatAktiv && tarixAktiv ? 'aktiv' : ''} ${!tarixAktiv ? 'disabled' : ''}`}
+                className={`note-toggle ${isTimeEnabled && isDateEnabled ? 'aktiv' : ''} ${!isDateEnabled ? 'disabled' : ''}`}
                 onClick={() => {
-                  if (!tarixAktiv) return
-                  setSaatAktiv(!saatAktiv)
+                  if (!isDateEnabled) return
+                  setIsTimeEnabled(!isTimeEnabled)
                 }}
               >
                 <div className="note-toggle-circle" />

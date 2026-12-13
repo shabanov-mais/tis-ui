@@ -1,51 +1,51 @@
 import { useState, useEffect } from 'react'
 import { FaTrophy } from 'react-icons/fa'
 import { tasksAPI, getRoleDisplayName } from '../../services/api'
-import './PerformansPanel.css'
+import './PerformancePanel.css'
 
 interface User {
   login: string
-  parol: string
-  rol: string
-  adSoyad: string
+  password: string
+  role: string
+  fullName: string
   companyId?: string
-  bolmeId?: string
+  departmentId?: string
 }
 
-interface PerformansPanelProps {
+interface PerformancePanelProps {
   users: User[]
   currentUser: User
 }
 
-function PerformansPanel({ users, currentUser }: PerformansPanelProps) {
+function PerformancePanel({ users, currentUser }: PerformancePanelProps) {
   const [allTasks, setAllTasks] = useState<any[]>([])
 
   useEffect(() => {
     tasksAPI.getAll().then(data => setAllTasks(data || [])).catch(() => setAllTasks([]))
   }, [currentUser.login])
 
-  const getPerformans = () => {
+  const getPerformanceStats = () => {
     const allUsers = users.some(u => u.login === currentUser.login)
       ? users
       : [...users, currentUser]
 
     return allUsers
-      .filter(u => u.rol !== 'SuperAdmin')
+      .filter(u => u.role !== 'SuperAdmin')
       .map(user => {
         const userTasks = allTasks.filter((t: any) =>
-          t.secilmisShexsler.some((s: any) => s.login === user.login) ||
-          t.verenLogin === user.login
+          t.assignees.some((s: any) => s.login === user.login) ||
+          t.creatorLogin === user.login
         )
-        const aktiv = userTasks.filter((t: any) => !t.tamamlanib).length
-        const tamamlandi = userTasks.filter((t: any) => t.tamamlanib).length
-        const umumi = userTasks.length
-        const faiz = umumi > 0 ? Math.round((tamamlandi / umumi) * 100) : 0
-        return { login: user.login, adSoyad: user.adSoyad, rol: user.rol, umumi, aktiv, tamamlandi, faiz }
+        const activeCount = userTasks.filter((t: any) => !t.isCompleted).length
+        const completedCount = userTasks.filter((t: any) => t.isCompleted).length
+        const totalCount = userTasks.length
+        const completionRate = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0
+        return { login: user.login, fullName: user.fullName, role: user.role, totalCount, activeCount, completedCount, completionRate }
       })
-      .sort((a, b) => b.faiz - a.faiz)
+      .sort((a, b) => b.completionRate - a.completionRate)
   }
 
-  const performansData = getPerformans()
+  const performanceData = getPerformanceStats()
 
   const getTrophyColor = (index: number) => {
     if (index === 0) return '#FFD700'
@@ -57,12 +57,12 @@ function PerformansPanel({ users, currentUser }: PerformansPanelProps) {
   return (
     <div>
       <div className="performans-list">
-        {performansData.length === 0 ? (
+        {performanceData.length === 0 ? (
           <p style={{ textAlign: 'center', color: '#8BB8B5', padding: '20px' }}>
             Hələ tapşırıq yoxdur
           </p>
         ) : (
-          performansData.map((p, index) => (
+          performanceData.map((p, index) => (
             <div key={p.login} className="performans-item">
               <div className="performans-item-left">
                 <div className="performans-sira">
@@ -73,32 +73,32 @@ function PerformansPanel({ users, currentUser }: PerformansPanelProps) {
                   )}
                 </div>
                 <div className="performans-user-info">
-                  <span className="performans-ad">{p.adSoyad}</span>
-                  <span className="performans-rol">{getRoleDisplayName(p.rol)}</span>
+                  <span className="performans-ad">{p.fullName}</span>
+                  <span className="performans-rol">{getRoleDisplayName(p.role)}</span>
                 </div>
               </div>
 
               <div className="performans-stats">
                 <div className="performans-stat">
-                  <span className="pstat-sayi">{p.umumi}</span>
+                  <span className="pstat-sayi">{p.totalCount}</span>
                   <span className="pstat-ad">Ümumi</span>
                 </div>
                 <div className="performans-stat">
-                  <span className="pstat-sayi aktiv">{p.aktiv}</span>
+                  <span className="pstat-sayi aktiv">{p.activeCount}</span>
                   <span className="pstat-ad">Aktiv</span>
                 </div>
                 <div className="performans-stat">
-                  <span className="pstat-sayi tamamlandi">{p.tamamlandi}</span>
+                  <span className="pstat-sayi tamamlandi">{p.completedCount}</span>
                   <span className="pstat-ad">Tamamlandı</span>
                 </div>
                 <div className="performans-faiz-wrapper">
                   <div className="performans-faiz-bar">
                     <div
                       className="performans-faiz-dolu"
-                      style={{ width: `${p.faiz}%` }}
+                      style={{ width: `${p.completionRate}%` }}
                     />
                   </div>
-                  <span className="performans-faiz-metn">{p.faiz}%</span>
+                  <span className="performans-faiz-metn">{p.completionRate}%</span>
                 </div>
               </div>
             </div>
@@ -109,4 +109,4 @@ function PerformansPanel({ users, currentUser }: PerformansPanelProps) {
   )
 }
 
-export default PerformansPanel
+export default PerformancePanel

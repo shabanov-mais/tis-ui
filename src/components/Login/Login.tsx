@@ -18,21 +18,21 @@ interface LoginProps {
 
 function Login({ onLogin }: LoginProps) {
   const [login, setLogin] = useState("");
-  const [parol, setParol] = useState("");
-  const [xeta, setXeta] = useState("");
-  const [showParol, setShowParol] = useState(false);
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
-    if (!login.trim() || !parol.trim()) {
-      setXeta("Login və parolu daxil edin");
+    if (!login.trim() || !password.trim()) {
+      setError("Login və parolu daxil edin");
       return;
     }
 
     setLoading(true);
 
     try {
-      const data = await authAPI.login(login, parol);
+      const data = await authAPI.login(login, password);
 
       setToken(data.token);
 
@@ -44,15 +44,15 @@ function Login({ onLogin }: LoginProps) {
       };
 
       addLog(
-        "giris",
-        user.adSoyad,
+        "login",
+        user.fullName,
         user.login,
-        `${user.adSoyad} (${getRoleDisplayName(user.rol)}) sistemə daxil oldu`,
+        `${user.fullName} (${getRoleDisplayName(user.role)}) sistemə daxil oldu`,
       );
 
       onLogin(user);
     } catch (err: any) {
-      setXeta(err.message || "Login və ya parol yanlışdır");
+      setError(err.message || "Login və ya parol yanlışdır");
     } finally {
       setLoading(false);
     }
@@ -152,7 +152,7 @@ function Login({ onLogin }: LoginProps) {
                     value={login}
                     onChange={(e) => {
                       setLogin(e.target.value);
-                      setXeta("");
+                      setError("");
                     }}
                     onKeyDown={handleKeyDown}
                     placeholder="Login daxil edin"
@@ -172,11 +172,11 @@ function Login({ onLogin }: LoginProps) {
                   <FaLock className="input-icon" />
 
                   <input
-                    type={showParol ? "text" : "password"}
-                    value={parol}
+                    type={showPassword ? "text" : "password"}
+                    value={password}
                     onChange={(e) => {
-                      setParol(e.target.value);
-                      setXeta("");
+                      setPassword(e.target.value);
+                      setError("");
                     }}
                     onKeyDown={handleKeyDown}
                     placeholder="••••••••"
@@ -186,10 +186,10 @@ function Login({ onLogin }: LoginProps) {
                   <button
                     type="button"
                     className="toggle-parol"
-                    onClick={() => setShowParol(!showParol)}
+                    onClick={() => setShowPassword(!showPassword)}
                     tabIndex={-1}
                   >
-                    {showParol ? <FaEyeSlash /> : <FaEye />}
+                    {showPassword ? <FaEyeSlash /> : <FaEye />}
                   </button>
 
                 </div>
@@ -212,9 +212,9 @@ function Login({ onLogin }: LoginProps) {
               </div>
 
               {/* ERROR */}
-              {xeta && (
+              {error && (
                 <div className="error-message">
-                  {xeta}
+                  {error}
                 </div>
               )}
 

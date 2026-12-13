@@ -31,7 +31,7 @@ import type { NewTask } from "../TaskModal/TaskModal";
 import TaskSidePanel from "../shared/TaskSidePanel";
 import NotificationCenter from "../shared/NotificationCenter";
 import NoteDetailModal from "../TaskDetailModal/NoteDetailModal";
-import ElanBildirisi from "./ElanBildirisi";
+import AnnouncementNotice from "./AnnouncementNotice";
 import { addLog } from "../shared/logHelper";
 import "./Dashboard.css";
 import { tasksAPI, notesAPI, getRoleDisplayName } from "../../services/api";
@@ -39,11 +39,11 @@ import { appAlert } from "../../services/dialogService";
 
 interface User {
   login: string;
-  parol: string;
-  rol: string;
-  adSoyad: string;
+  password: string;
+  role: string;
+  fullName: string;
   companyId?: string;
-  bolmeId?: string;
+  departmentId?: string;
 }
 
 interface DashboardProps {
@@ -54,14 +54,14 @@ interface DashboardProps {
 
 interface Note {
   id: string;
-  metn: string;
-  notlar: string;
-  tamamlanib: boolean;
-  yaranmaTarixi: string;
-  tarixAktiv?: boolean;
-  saatAktiv?: boolean;
-  tarix?: string;
-  saat?: string;
+  text: string;
+  details: string;
+  isCompleted: boolean;
+  createdAt: string;
+  isDateEnabled?: boolean;
+  isTimeEnabled?: boolean;
+  date?: string;
+  time?: string;
 }
 
 type BackgroundTheme = string;
@@ -260,14 +260,14 @@ function Dashboard({
     "tasks" | "notes" | "ayarlar"
   >("tasks");
 
-  const [yeniLogin, setYeniLogin] = useState("");
-  const [cariParolLogin, setCariParolLogin] = useState("");
-  const [yeniParol, setYeniParol] = useState("");
-  const [yeniParolTekrar, setYeniParolTekrar] = useState("");
-  const [cariParol, setCariParol] = useState("");
+  const [newLogin, setNewLogin] = useState("");
+  const [currentPasswordForLogin, setCurrentPasswordForLogin] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
 
-  const [ayarXeta, setAyarXeta] = useState("");
-  const [ayarUgurlu, setAyarUgurlu] = useState("");
+  const [settingsError, setSettingsError] = useState("");
+  const [settingsSuccess, setSettingsSuccess] = useState("");
 
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [myTasks, setMyTasks] = useState<NewTask[]>([]);
@@ -277,14 +277,14 @@ function Dashboard({
   const [checkingTaskId, setCheckingTaskId] = useState<string | null>(null);
 
   const [notes, setNotes] = useState<Note[]>([]);
-  const [yeniQeyd, setYeniQeyd] = useState("");
+  const [newNoteText, setNewNoteText] = useState("");
   const [isCompletedNotesOpen, setIsCompletedNotesOpen] = useState(false);
 
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
   const [isNoteDetailOpen, setIsNoteDetailOpen] = useState(false);
   const [fadingNoteId, setFadingNoteId] = useState<string | null>(null);
 
-  const [yeniTapsirig, setYeniTapsirig] = useState("");
+  const [newTaskTitle, setNewTaskTitle] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
   const [completedSearch, setCompletedSearch] = useState("");
 
@@ -515,19 +515,19 @@ function Dashboard({
       const all: NewTask[] = await tasksAPI.getAll();
 
       const mine = (all || []).filter((task: NewTask) => {
-        const meneQoyulan = task.secilmisShexsler.some(
+        const assignedToMe = task.assignees.some(
           (s: any) => s.login === currentUser.login,
         );
 
-        const menimQoydugum =
-          task.verenLogin === currentUser.login;
+        const createdByMe =
+          task.creatorLogin === currentUser.login;
 
-        const nezaretciyem = task.secilmisShexsler.some(
+        const isObserver = task.assignees.some(
           (s: any) =>
-            s.login === currentUser.login && s.nezaretci,
+            s.login === currentUser.login && s.isObserver,
         );
 
-        return meneQoyulan || menimQoydugum || nezaretciyem;
+        return assignedToMe || createdByMe || isObserver;
       });
 
       const isFirstLoad =
@@ -595,19 +595,19 @@ function Dashboard({
   ) => {
     if (
       e.key === "Enter" &&
-      yeniTapsirig.trim()
+      newTaskTitle.trim()
     ) {
       const newTask: NewTask = {
         id: Date.now().toString(),
-        tapsirigAdi: yeniTapsirig.trim(),
-        qeyd: "",
-        veren: currentUser.adSoyad,
-        verenLogin: currentUser.login,
-        secilmisShexsler: [],
+        title: newTaskTitle.trim(),
+        note: "",
+        creatorName: currentUser.fullName,
+        creatorLogin: currentUser.login,
+        assignees: [],
         deadline: "",
-        fayllar: [],
-        tarix: new Date().toISOString(),
-        tamamlanib: false,
+        files: [],
+        createdAt: new Date().toISOString(),
+        isCompleted: false,
       };
 
       try {
@@ -634,13 +634,13 @@ function Dashboard({
       }
 
       addLog(
-        "tapsirig_yarat",
-        currentUser.adSoyad,
+        "task_created",
+        currentUser.fullName,
         currentUser.login,
-        `"${newTask.tapsirigAdi}" tapşırığını yaratdı`,
+        `"${newTask.title}" tapşırığını yaratdı`,
       );
 
-      setYeniTapsirig("");
+      setNewTaskTitle("");
     }
   };
 
@@ -671,18 +671,14 @@ function Dashboard({
     }
 
     addLog(
-      "tapsirig_yarat",
-      currentUser.adSoyad,
+      "task_created",
+      currentUser.fullName,
       currentUser.login,
-      `"${task.tapsirigAdi}" tapşırığını yaratdı`,
+      `"${task.title}" tapşırığını yaratdı`,
     );
   };
 
-  const getSubName = (x: any): string =>
-    x?.tapsirigAdi ??
-    x?.ad ??
-    x?.adi ??
-    x?.metn ??
+  const getSubTaskTitle = (x: any): string =>
     x?.title ??
     x?.name ??
     "Alt tapşırıq";
@@ -695,11 +691,11 @@ function Dashboard({
     task: NewTask,
   ): NewTask => {
     const subs: any[] =
-      (task as any).altTapsiriglar || [];
+      (task as any).subTasks || [];
 
     const has = subs.some((x) =>
-      Array.isArray(x.oxumamislar) &&
-      x.oxumamislar.includes(
+      Array.isArray(x.unreadByLogins) &&
+      x.unreadByLogins.includes(
         currentUser.login,
       ),
     );
@@ -710,14 +706,14 @@ function Dashboard({
 
     return {
       ...task,
-      altTapsiriglar: subs.map(
+      subTasks: subs.map(
         (x) => ({
           ...x,
-          oxumamislar:
+          unreadByLogins:
             Array.isArray(
-              x.oxumamislar,
+              x.unreadByLogins,
             )
-              ? x.oxumamislar.filter(
+              ? x.unreadByLogins.filter(
                   (l: string) =>
                     l !==
                     currentUser.login,
@@ -742,12 +738,12 @@ function Dashboard({
     task: NewTask,
   ): NewTask => {
     const subs: any[] =
-      (task as any).altTapsiriglar || [];
+      (task as any).subTasks || [];
 
     if (
       subs.length === 0 ||
-      !task.verenLogin ||
-      task.verenLogin ===
+      !task.creatorLogin ||
+      task.creatorLogin ===
         currentUser.login
     ) {
       return task;
@@ -757,15 +753,15 @@ function Dashboard({
 
     const updatedSubs =
       subs.map((sub: any) => {
-        if (!sub?.tamamlanib) {
+        if (!sub?.isCompleted) {
           return sub;
         }
 
         const existing =
           Array.isArray(
-            sub.oxumamislar,
+            sub.unreadByLogins,
           )
-            ? sub.oxumamislar
+            ? sub.unreadByLogins
             : [];
 
         const list =
@@ -775,18 +771,18 @@ function Dashboard({
 
         if (
           !list.has(
-            task.verenLogin!,
+            task.creatorLogin!,
           )
         ) {
           list.add(
-            task.verenLogin!,
+            task.creatorLogin!,
           );
 
           changed = true;
 
           return {
             ...sub,
-            oxumamislar:
+            unreadByLogins:
               Array.from(list),
           };
         }
@@ -800,7 +796,7 @@ function Dashboard({
 
     return {
       ...task,
-      altTapsiriglar:
+      subTasks:
         updatedSubs,
     } as NewTask;
   };
@@ -893,8 +889,8 @@ function Dashboard({
       );
 
       addLog(
-        "tapsirig_sil",
-        currentUser.adSoyad,
+        "task_deleted",
+        currentUser.fullName,
         currentUser.login,
         "Tapşırıq silindi",
       );
@@ -911,10 +907,10 @@ function Dashboard({
     task: NewTask,
   ) => {
     e.stopPropagation();
-    if (task.verenLogin !== currentUser.login || task.tamamlanib) return;
+    if (task.creatorLogin !== currentUser.login || task.isCompleted) return;
 
-    const hasExecutors = (task.secilmisShexsler || []).some(
-      (assignee) => !(assignee as any).melumat,
+    const hasExecutors = (task.assignees || []).some(
+      (assignee) => !assignee.isInformational,
     );
     if (hasExecutors && task.completionApprovalStatus !== "AwaitingApproval") {
       void appAlert("\u0130cra\u00e7\u0131 tamamlanman\u0131 t\u0259sdiq\u0259 g\u00f6nd\u0259rm\u0259lidir.");
@@ -930,8 +926,8 @@ function Dashboard({
         await tasksAPI.complete(task.id, true);
         updatedTask = {
           ...task,
-          tamamlanib: true,
-          tamamlanmaTarixi: new Date().toLocaleDateString("az-AZ"),
+          isCompleted: true,
+          completedAt: new Date().toLocaleDateString("az-AZ"),
           completionApprovalStatus: "Approved",
         };
       }
@@ -939,10 +935,10 @@ function Dashboard({
       setMyTasks((prev) => prev.map((item) => item.id === updatedTask.id ? updatedTask : item));
       setSidePanelTask((current) => current?.id === updatedTask.id ? updatedTask : current);
       addLog(
-        "tapsirig_tamamla",
-        currentUser.adSoyad,
+        "task_completed",
+        currentUser.fullName,
         currentUser.login,
-        `"${task.tapsirigAdi}" tap\u015f\u0131r\u0131\u011f\u0131n\u0131 tamamlad\u0131`,
+        `"${task.title}" tap\u015f\u0131r\u0131\u011f\u0131n\u0131 tamamlad\u0131`,
       );
     } catch (error) {
       void appAlert(error instanceof Error ? error.message : "Tap\u015f\u0131r\u0131q tamamlanmad\u0131.");
@@ -958,7 +954,7 @@ function Dashboard({
   ) => {
     e.stopPropagation();
     if (
-      task.verenLogin !== currentUser.login ||
+      task.creatorLogin !== currentUser.login ||
       task.completionApprovalStatus !== "AwaitingApproval"
     ) return;
 
@@ -988,7 +984,7 @@ function Dashboard({
 
     if (
       !note ||
-      note.tamamlanib
+      note.isCompleted
     ) {
       return;
     }
@@ -1000,7 +996,7 @@ function Dashboard({
     setTimeout(() => {
       const updated = {
         ...note,
-        tamamlanib: true,
+        isCompleted: true,
       };
 
       setNotes((prev) =>
@@ -1031,17 +1027,17 @@ function Dashboard({
     ) => {
       if (
         e.key === "Enter" &&
-        yeniQeyd.trim()
+        newNoteText.trim()
       ) {
         const newNote: Note = {
           id:
             Date.now().toString(),
-          metn:
-            yeniQeyd.trim(),
-          notlar: "",
-          tamamlanib:
+          text:
+            newNoteText.trim(),
+          details: "",
+          isCompleted:
             false,
-          yaranmaTarixi:
+          createdAt:
             new Date().toLocaleString(
               "az-AZ",
             ),
@@ -1066,7 +1062,7 @@ function Dashboard({
           ]);
         }
 
-        setYeniQeyd("");
+        setNewNoteText("");
       }
     };
 
@@ -1125,10 +1121,10 @@ function Dashboard({
 
   const getTaskTime =
     (task: NewTask): number => {
-      if (task.tarix) {
+      if (task.createdAt) {
         const t =
           new Date(
-            task.tarix,
+            task.createdAt,
           ).getTime();
 
         if (
@@ -1176,22 +1172,22 @@ function Dashboard({
       b: NewTask,
     ) => {
       if (
-        a.tecili &&
-        !b.tecili
+        a.isUrgent &&
+        !b.isUrgent
       ) {
         return -1;
       }
 
       if (
-        !a.tecili &&
-        b.tecili
+        !a.isUrgent &&
+        b.isUrgent
       ) {
         return 1;
       }
 
       if (
-        a.tecili &&
-        b.tecili
+        a.isUrgent &&
+        b.isUrgent
       ) {
         return (
           getTaskTime(
@@ -1203,33 +1199,33 @@ function Dashboard({
         );
       }
 
-      const aYox =
-        a.secilmisShexsler
+      const aEmpty =
+        a.assignees
           .length ===
         0;
 
-      const bYox =
-        b.secilmisShexsler
+      const bEmpty =
+        b.assignees
           .length ===
         0;
 
       if (
-        aYox &&
-        !bYox
+        aEmpty &&
+        !bEmpty
       ) {
         return 1;
       }
 
       if (
-        !aYox &&
-        bYox
+        !aEmpty &&
+        bEmpty
       ) {
         return -1;
       }
 
       if (
-        aYox &&
-        bYox
+        aEmpty &&
+        bEmpty
       ) {
         return (
           getTaskTime(
@@ -1255,26 +1251,26 @@ function Dashboard({
             )
           : null;
 
-      const aIs1Gun =
+      const aDueSoon =
         aDate &&
         aDate <=
           tomorrow;
 
-      const bIs1Gun =
+      const bDueSoon =
         bDate &&
         bDate <=
           tomorrow;
 
       if (
-        aIs1Gun &&
-        !bIs1Gun
+        aDueSoon &&
+        !bDueSoon
       ) {
         return -1;
       }
 
       if (
-        !aIs1Gun &&
-        bIs1Gun
+        !aDueSoon &&
+        bDueSoon
       ) {
         return 1;
       }
@@ -1313,8 +1309,8 @@ function Dashboard({
       ) {
         copy.sort(
           (a, b) =>
-            a.tapsirigAdi.localeCompare(
-              b.tapsirigAdi,
+            a.title.localeCompare(
+              b.title,
               "az",
             ),
         );
@@ -1378,23 +1374,23 @@ function Dashboard({
     if (!query) return true;
 
     return (
-      task.tapsirigAdi.toLocaleLowerCase("az-AZ").includes(query) ||
-      (task.altTapsiriglar || []).some((subTask) =>
-        subTask.ad.toLocaleLowerCase("az-AZ").includes(query),
+      task.title.toLocaleLowerCase("az-AZ").includes(query) ||
+      (task.subTasks || []).some((subTask) =>
+        subTask.title.toLocaleLowerCase("az-AZ").includes(query),
       )
     );
   };
 
   const getSubTaskAssigneeInitials = (subTask: any) => {
-    const assignees = Array.isArray(subTask.icracilar)
-      ? subTask.icracilar
-      : subTask.icraciAd
-        ? [{ ad: subTask.icraciAd }]
+    const assignees = Array.isArray(subTask.assignees)
+      ? subTask.assignees
+      : subTask.assigneeName
+        ? [{ name: subTask.assigneeName }]
         : [];
 
     return assignees
       .map((assignee: any) => {
-        const parts = String(assignee.ad || assignee.adSoyad || "")
+        const parts = String(assignee.name || assignee.fullName || "")
           .trim()
           .split(/\s+/)
           .filter(Boolean);
@@ -1414,7 +1410,7 @@ function Dashboard({
       myTasks
         .filter(
           (task) =>
-            !task.tamamlanib,
+            !task.isCompleted,
         )
         .filter((task) => matchesTaskSearch(task, activeSearch)),
     );
@@ -1424,7 +1420,7 @@ function Dashboard({
       myActiveTasks.filter(
         (task) =>
           (
-            task.oxumamislar ||
+            task.unreadByLogins ||
             []
           ).includes(
             currentUser.login,
@@ -1443,7 +1439,7 @@ function Dashboard({
   const myCompletedTasks =
     myTasks.filter(
       (task) =>
-        task.tamamlanib,
+        task.isCompleted,
     );
 
   const filteredCompletedTasks =
@@ -1480,7 +1476,7 @@ function Dashboard({
     const listAssignees = (assignees: any[] = []) =>
       assignees
         .map((person) => {
-          const name = person.adSoyad || person.ad || "";
+          const name = person.fullName || person.name || "";
           const status = assigneeStatusLabel(person.status);
           return status ? `${name} (${status})` : name;
         })
@@ -1504,11 +1500,11 @@ function Dashboard({
     ]];
 
     exportTasks.forEach((task) => {
-      const people = task.hazirkiIcracilar?.length
-        ? task.hazirkiIcracilar
-        : task.secilmisShexsler || [];
+      const people = task.currentAssignees?.length
+        ? task.currentAssignees
+        : task.assignees || [];
       const completionStatus = task.completionApprovalStatus || "NotSubmitted";
-      const status = task.tamamlanib || completionStatus === "Approved"
+      const status = task.isCompleted || completionStatus === "Approved"
         ? "Tamamlanıb"
         : completionStatus === "AwaitingApproval"
           ? "Tamamlanma üçün rəhbərə təqdim edilib"
@@ -1517,45 +1513,45 @@ function Dashboard({
             : people.some((person) => person.status === "icrada")
               ? "İcradadır"
               : "İcraya başlanmayıb";
-      const subtasks = task.altTapsiriglar || [];
+      const subtasks = task.subTasks || [];
 
       taskRows.push([
         task.id,
-        task.tapsirigAdi,
+        task.title,
         status,
         approvalLabel(task.completionApprovalStatus),
-        task.veren || task.verenLogin,
+        task.creatorName || task.creatorLogin,
         listAssignees(people),
         dateValue(task.deadline),
-        dateValue(task.tarix),
-        dateValue(task.tamamlanmaTarixi),
-        task.tecili ? "Bəli" : "Xeyr",
-        task.qeyd,
+        dateValue(task.createdAt),
+        dateValue(task.completedAt),
+        task.isUrgent ? "Bəli" : "Xeyr",
+        task.note,
         subtasks.length,
-        (task.fayllar || []).map((file) => file.name).join(", "),
+        (task.files || []).map((file) => file.name).join(", "),
       ]);
 
       subtasks.forEach((subtask) => {
-        const subtaskAssignees = Array.isArray(subtask.icracilar)
-          ? subtask.icracilar
-          : subtask.icraciAd
-            ? [{ ad: subtask.icraciAd, login: subtask.icraciLogin }]
+        const subtaskAssignees = Array.isArray(subtask.assignees)
+          ? subtask.assignees
+          : subtask.assigneeName
+            ? [{ name: subtask.assigneeName, login: subtask.assigneeLogin }]
             : [];
         subTaskRows.push([
           task.id,
-          task.tapsirigAdi,
+          task.title,
           subtask.id,
-          subtask.ad,
-          subtask.tamamlanib ? "Tamamlanıb" : "Tamamlanmayıb",
+          subtask.title,
+          subtask.isCompleted ? "Tamamlanıb" : "Tamamlanmayıb",
           approvalLabel(subtask.approvalStatus),
           subtaskAssignees
             .map((person) => person.login
-              ? `${person.ad} (${person.login})`
-              : person.ad)
+              ? `${person.name} (${person.login})`
+              : person.name)
             .join(", "),
-          subtask.tamamlayanLogin
-            ? `${subtask.tamamlayanAd || ""} (${subtask.tamamlayanLogin})`
-            : subtask.tamamlayanAd,
+          subtask.completedByLogin
+            ? `${subtask.completedByName || ""} (${subtask.completedByLogin})`
+            : subtask.completedByName,
           subtask.submittedById,
           dateValue(subtask.submittedAt),
           subtask.reviewerId || subtask.reviewedById,
@@ -1599,13 +1595,13 @@ function Dashboard({
   const activeNotes =
     notes.filter(
       (n) =>
-        !n.tamamlanib,
+        !n.isCompleted,
     );
 
   const completedNotes =
     notes.filter(
       (n) =>
-        n.tamamlanib,
+        n.isCompleted,
     );
 
   const renderTaskMeta = (
@@ -1615,9 +1611,9 @@ function Dashboard({
       | "sub",
   ) => {
     const assignedPeople: any[] =
-      task.hazirkiIcracilar?.length
-        ? task.hazirkiIcracilar
-        : task.secilmisShexsler ?? [];
+      task.currentAssignees?.length
+        ? task.currentAssignees
+        : task.assignees ?? [];
     const lastRouteRecipients = task.routingHistory?.length
       ? task.routingHistory[task.routingHistory.length - 1].recipients
           .filter((recipient) => !recipient.isInformationOnly)
@@ -1630,14 +1626,14 @@ function Dashboard({
             person.id === lastRouteRecipient.userId,
           ) || {
             login: lastRouteRecipient.login,
-            adSoyad: lastRouteRecipient.fullName,
+            fullName: lastRouteRecipient.fullName,
             status: "gozlenir",
           },
         ]
       : assignedPeople.slice(-1);
 
     const subs: any[] =
-      task.altTapsiriglar ||
+      task.subTasks ||
       [];
 
     if (
@@ -1658,7 +1654,7 @@ function Dashboard({
               {
                 subs.filter(
                   (x: any) =>
-                    x.tamamlanib,
+                    x.isCompleted,
                 ).length
               }{" "}
               of{" "}
@@ -1675,14 +1671,14 @@ function Dashboard({
                 i: number,
               ) => {
                 const done =
-                  !!x.tamamlanib;
+                  !!x.isCompleted;
 
                 const unseen =
                   done &&
                   Array.isArray(
-                    x.oxumamislar,
+                    x.unreadByLogins,
                   ) &&
-                  x.oxumamislar.includes(
+                  x.unreadByLogins.includes(
                     currentUser.login,
                   );
 
@@ -1723,7 +1719,7 @@ function Dashboard({
 
                     <span className="task-sub-label-group">
                       <span className="task-sub-name">
-                        {getSubName(x)}
+                        {getSubTaskTitle(x)}
                       </span>
                       {getSubTaskAssigneeInitials(x) && (
                         <span className="task-sub-assignees">
@@ -1780,7 +1776,7 @@ function Dashboard({
           );
 
         if (
-          !task.tamamlanib
+          !task.isCompleted
         ) {
           const diff =
             Math.round(
@@ -1842,15 +1838,15 @@ function Dashboard({
                   s.status ||
                   "gozlenir"
                 }`}
-                title={`${s.adSoyad}${
-                  s.nezaretci
+                title={`${s.fullName}${
+                  s.isObserver
                     ? " (nəzarətçi)"
                     : ""
                 }`}
               >
                 <span className="icraci-avatar">
                   {(
-                    s.adSoyad ||
+                    s.fullName ||
                     "?"
                   )
                     .charAt(
@@ -1860,10 +1856,10 @@ function Dashboard({
                 </span>
 
                 <span className="icraci-name">
-                  {s.adSoyad}
+                  {s.fullName}
                 </span>
 
-                {s.nezaretci && (
+                {s.isObserver && (
                   <span className="nezaretci-n">
                     N
                   </span>
@@ -1879,7 +1875,7 @@ function Dashboard({
               title={hidden
                 .map(
                   (s) =>
-                    s.adSoyad,
+                    s.fullName,
                 )
                 .join(
                   ", ",
@@ -2289,7 +2285,7 @@ function Dashboard({
                             ? " checking"
                             : ""
                         }${
-                          task.tecili
+                          task.isUrgent
                             ? " tecili"
                             : ""
                         }${
@@ -2308,7 +2304,7 @@ function Dashboard({
                           e,
                         ) => {
                           if (
-                            task.verenLogin !==
+                            task.creatorLogin !==
                             currentUser.login
                           ) {
                             return;
@@ -2330,14 +2326,14 @@ function Dashboard({
                         <div className="task-header">
                           <div
                             className={`checkbox-wrapper${
-                              task.verenLogin === currentUser.login &&
+                              task.creatorLogin === currentUser.login &&
                               task.completionApprovalStatus === "AwaitingApproval"
                                 ? " approval-hover"
                                 : ""
                             }`}
                             onClick={(e) => {
                               if (
-                                task.verenLogin === currentUser.login &&
+                                task.creatorLogin === currentUser.login &&
                                 task.completionApprovalStatus === "AwaitingApproval"
                               ) {
                                 e.stopPropagation();
@@ -2354,7 +2350,7 @@ function Dashboard({
                             {checkingTaskId ===
                             task.id ? (
                               <FaCheckCircle className="checkbox-icon checking-anim" />
-                            ) : task.verenLogin === currentUser.login &&
+                            ) : task.creatorLogin === currentUser.login &&
                               task.completionApprovalStatus === "AwaitingApproval" ? (
                               <>
                                 <FaRegCircle className="checkbox-icon clickable-check" />
@@ -2382,7 +2378,7 @@ function Dashboard({
                             ) : (
                               <FaRegCircle
                                 className={`checkbox-icon${
-                                  task.verenLogin ===
+                                  task.creatorLogin ===
                                   currentUser.login
                                     ? " clickable-check"
                                     : ""
@@ -2394,7 +2390,7 @@ function Dashboard({
                           <div className="task-main">
                             <span className="task-title">
                               {
-                                task.tapsirigAdi
+                                task.title
                               }
                             </span>
 
@@ -2402,7 +2398,7 @@ function Dashboard({
 
                           <div className="task-header-right">
                             {(
-                              task.oxumamislar ||
+                              task.unreadByLogins ||
                               []
                             ).includes(
                               currentUser.login,
@@ -2422,11 +2418,11 @@ function Dashboard({
 
                             <span
                               className={`task-star${
-                                task.tecili
+                                task.isUrgent
                                   ? " aktiv"
                                   : ""
                               }${
-                                task.verenLogin !==
+                                task.creatorLogin !==
                                 currentUser.login
                                   ? " disabled"
                                   : ""
@@ -2437,7 +2433,7 @@ function Dashboard({
                                 e.stopPropagation();
 
                                 if (
-                                  task.verenLogin !==
+                                  task.creatorLogin !==
                                   currentUser.login
                                 ) {
                                   return;
@@ -2446,8 +2442,8 @@ function Dashboard({
                                 handleUpdateTask(
                                   {
                                     ...task,
-                                    tecili:
-                                      !task.tecili,
+                                    isUrgent:
+                                      !task.isUrgent,
                                   },
                                 );
                               }}
@@ -2457,7 +2453,7 @@ function Dashboard({
                                 e.stopPropagation()
                               }
                             >
-                              {task.tecili
+                              {task.isUrgent
                                 ? "★"
                                 : "☆"}
                             </span>
@@ -2553,7 +2549,7 @@ function Dashboard({
                                 e,
                               ) => {
                                 if (
-                                  task.verenLogin !==
+                                  task.creatorLogin !==
                                   currentUser.login
                                 ) {
                                   return;
@@ -2581,7 +2577,7 @@ function Dashboard({
                                     e.stopPropagation();
 
                                     if (
-                                      task.verenLogin !==
+                                      task.creatorLogin !==
                                       currentUser.login
                                     ) {
                                       return;
@@ -2590,9 +2586,9 @@ function Dashboard({
                                     const restored =
                                       {
                                         ...task,
-                                        tamamlanib:
+                                        isCompleted:
                                           false,
-                                        tamamlanmaTarixi:
+                                        completedAt:
                                           undefined,
                                       };
 
@@ -2621,7 +2617,7 @@ function Dashboard({
                                 <div className="task-main">
                                   <span className="task-title completed-title">
                                     {
-                                      task.tapsirigAdi
+                                      task.title
                                     }
                                   </span>
                                 </div>
@@ -2659,12 +2655,12 @@ function Dashboard({
                       autoFocus
                       placeholder="Tapşırığın adını yazın..."
                       value={
-                        yeniTapsirig
+                        newTaskTitle
                       }
                       onChange={(
                         e,
                       ) =>
-                        setYeniTapsirig(
+                        setNewTaskTitle(
                           e.target
                             .value,
                         )
@@ -2689,7 +2685,7 @@ function Dashboard({
                           e.key ===
                           "Escape"
                         ) {
-                          setYeniTapsirig(
+                          setNewTaskTitle(
                             "",
                           );
 
@@ -2700,7 +2696,7 @@ function Dashboard({
                       }}
                       onBlur={() => {
                         if (
-                          !yeniTapsirig.trim()
+                          !newTaskTitle.trim()
                         ) {
                           setIsInlineAdd(
                             false,
@@ -2753,12 +2749,12 @@ function Dashboard({
                   className="note-input"
                   placeholder="Yeni qeyd əlavə et..."
                   value={
-                    yeniQeyd
+                    newNoteText
                   }
                   onChange={(
                     e,
                   ) =>
-                    setYeniQeyd(
+                    setNewNoteText(
                       e.target
                         .value,
                     )
@@ -2805,7 +2801,7 @@ function Dashboard({
 
                     <span className="note-metn">
                       {
-                        note.metn
+                        note.text
                       }
                     </span>
 
@@ -2877,7 +2873,7 @@ function Dashboard({
 
                             <span className="note-metn completed-title">
                               {
-                                note.metn
+                                note.text
                               }
                             </span>
 
@@ -2944,7 +2940,7 @@ function Dashboard({
 
                   <div className="ayar-profile-body">
                     <div className="ayar-profil-avatar">
-                      {currentUser.adSoyad
+                      {currentUser.fullName
                         .charAt(
                           0,
                         )
@@ -2954,13 +2950,13 @@ function Dashboard({
                     <div className="ayar-profil-info">
                       <span className="ayar-profil-ad">
                         {
-                          currentUser.adSoyad
+                          currentUser.fullName
                         }
                       </span>
 
                       <span className="ayar-profil-rol">
                         {
-                          getRoleDisplayName(currentUser.rol)
+                          getRoleDisplayName(currentUser.role)
                         }
                       </span>
                     </div>
@@ -3006,12 +3002,12 @@ function Dashboard({
                         type="password"
                         placeholder="Cari parol"
                         value={
-                          cariParolLogin
+                          currentPasswordForLogin
                         }
                         onChange={(
                           e,
                         ) =>
-                          setCariParolLogin(
+                          setCurrentPasswordForLogin(
                             e.target
                               .value,
                           )
@@ -3028,12 +3024,12 @@ function Dashboard({
                         type="text"
                         placeholder="Yeni login"
                         value={
-                          yeniLogin
+                          newLogin
                         }
                         onChange={(
                           e,
                         ) =>
-                          setYeniLogin(
+                          setNewLogin(
                             e.target
                               .value,
                           )
@@ -3041,13 +3037,13 @@ function Dashboard({
                       />
                     </div>
 
-                    {ayarXeta &&
-                      ayarXeta.includes(
+                    {settingsError &&
+                      settingsError.includes(
                         "login",
                       ) && (
                         <p className="ayar-error">
                           {
-                            ayarXeta
+                            settingsError
                           }
                         </p>
                       )}
@@ -3056,9 +3052,9 @@ function Dashboard({
                       className="ayar-btn"
                       onClick={async () => {
                         if (
-                          !cariParolLogin.trim()
+                          !currentPasswordForLogin.trim()
                         ) {
-                          setAyarXeta(
+                          setSettingsError(
                             "login: Cari parolu daxil edin",
                           );
 
@@ -3066,16 +3062,16 @@ function Dashboard({
                         }
 
                         if (
-                          !yeniLogin.trim()
+                          !newLogin.trim()
                         ) {
-                          setAyarXeta(
+                          setSettingsError(
                             "login: Yeni login daxil edin",
                           );
 
                           return;
                         }
 
-                        setAyarXeta(
+                        setSettingsError(
                           "",
                         );
 
@@ -3090,8 +3086,8 @@ function Dashboard({
 
                           const res =
                             await authAPI.changeCredentials(
-                              cariParolLogin.trim(),
-                              yeniLogin.trim(),
+                              currentPasswordForLogin.trim(),
+                              newLogin.trim(),
                               undefined,
                             );
 
@@ -3103,21 +3099,21 @@ function Dashboard({
                             );
                           }
 
-                          setAyarUgurlu(
+                          setSettingsSuccess(
                             "login",
                           );
 
-                          setYeniLogin(
+                          setNewLogin(
                             "",
                           );
 
-                          setCariParolLogin(
+                          setCurrentPasswordForLogin(
                             "",
                           );
 
                           setTimeout(
                             () =>
-                              setAyarUgurlu(
+                              setSettingsSuccess(
                                 "",
                               ),
                             3000,
@@ -3125,7 +3121,7 @@ function Dashboard({
                         } catch (
                           err: any
                         ) {
-                          setAyarXeta(
+                          setSettingsError(
                             "login: " +
                               (err.message ||
                                 "Xəta"),
@@ -3133,7 +3129,7 @@ function Dashboard({
                         }
                       }}
                     >
-                      {ayarUgurlu ===
+                      {settingsSuccess ===
                       "login"
                         ? "✓ Yeniləndi"
                         : "Logini dəyiş"}
@@ -3168,12 +3164,12 @@ function Dashboard({
                         type="password"
                         placeholder="Cari parol"
                         value={
-                          cariParol
+                          currentPassword
                         }
                         onChange={(
                           e,
                         ) =>
-                          setCariParol(
+                          setCurrentPassword(
                             e.target
                               .value,
                           )
@@ -3190,12 +3186,12 @@ function Dashboard({
                         type="password"
                         placeholder="Yeni parol"
                         value={
-                          yeniParol
+                          newPassword
                         }
                         onChange={(
                           e,
                         ) =>
-                          setYeniParol(
+                          setNewPassword(
                             e.target
                               .value,
                           )
@@ -3212,12 +3208,12 @@ function Dashboard({
                         type="password"
                         placeholder="Parolu təkrarla"
                         value={
-                          yeniParolTekrar
+                          confirmNewPassword
                         }
                         onChange={(
                           e,
                         ) =>
-                          setYeniParolTekrar(
+                          setConfirmNewPassword(
                             e.target
                               .value,
                           )
@@ -3225,13 +3221,13 @@ function Dashboard({
                       />
                     </div>
 
-                    {ayarXeta &&
-                      ayarXeta.includes(
+                    {settingsError &&
+                      settingsError.includes(
                         "parol",
                       ) && (
                         <p className="ayar-error">
                           {
-                            ayarXeta
+                            settingsError
                           }
                         </p>
                       )}
@@ -3240,9 +3236,9 @@ function Dashboard({
                       className="ayar-btn"
                       onClick={async () => {
                         if (
-                          !cariParol.trim()
+                          !currentPassword.trim()
                         ) {
-                          setAyarXeta(
+                          setSettingsError(
                             "parol: Cari parolu daxil edin",
                           );
 
@@ -3250,9 +3246,9 @@ function Dashboard({
                         }
 
                         if (
-                          !yeniParol.trim()
+                          !newPassword.trim()
                         ) {
-                          setAyarXeta(
+                          setSettingsError(
                             "parol: Yeni parolu daxil edin",
                           );
 
@@ -3260,17 +3256,17 @@ function Dashboard({
                         }
 
                         if (
-                          yeniParol !==
-                          yeniParolTekrar
+                          newPassword !==
+                          confirmNewPassword
                         ) {
-                          setAyarXeta(
+                          setSettingsError(
                             "parol: Parollar uyğun gəlmir",
                           );
 
                           return;
                         }
 
-                        setAyarXeta(
+                        setSettingsError(
                           "",
                         );
 
@@ -3285,9 +3281,9 @@ function Dashboard({
 
                           const res =
                             await authAPI.changeCredentials(
-                              cariParol.trim(),
+                              currentPassword.trim(),
                               undefined,
-                              yeniParol.trim(),
+                              newPassword.trim(),
                             );
 
                           if (
@@ -3298,25 +3294,25 @@ function Dashboard({
                             );
                           }
 
-                          setAyarUgurlu(
+                          setSettingsSuccess(
                             "parol",
                           );
 
-                          setCariParol(
+                          setCurrentPassword(
                             "",
                           );
 
-                          setYeniParol(
+                          setNewPassword(
                             "",
                           );
 
-                          setYeniParolTekrar(
+                          setConfirmNewPassword(
                             "",
                           );
 
                           setTimeout(
                             () =>
-                              setAyarUgurlu(
+                              setSettingsSuccess(
                                 "",
                               ),
                             3000,
@@ -3324,7 +3320,7 @@ function Dashboard({
                         } catch (
                           err: any
                         ) {
-                          setAyarXeta(
+                          setSettingsError(
                             "parol: " +
                               (err.message ||
                                 "Xəta"),
@@ -3332,7 +3328,7 @@ function Dashboard({
                         }
                       }}
                     >
-                      {ayarUgurlu ===
+                      {settingsSuccess ===
                       "parol"
                         ? "✓ Yeniləndi"
                         : "Parolu dəyiş"}
@@ -3347,7 +3343,7 @@ function Dashboard({
         )}
       </main>
 
-      <ElanBildirisi
+      <AnnouncementNotice
         currentUser={
           currentUser
         }
@@ -3598,7 +3594,7 @@ function Dashboard({
                                 : t.deadline;
 
                             return `${i + 1}. ${
-                              t.tapsirigAdi
+                              t.title
                             }${
                               ddText
                                 ? ` (son tarix: ${ddText})`

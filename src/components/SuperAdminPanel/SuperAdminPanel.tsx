@@ -16,21 +16,21 @@ import {
   FaCheck,
   FaTimes,
 } from "react-icons/fa";
-import type { Company, User, Bolme } from "../../services/dataService";
+import type { Company, User, Department } from "../../services/dataService";
 import {
-  muessiselerAPI,
-  bolmelerAPI,
+  institutionsAPI,
+  departmentsAPI,
   usersAPI,
   authAPI,
-  mapMuessiseDto,
-  mapBolmeDto,
+  mapInstitutionDto,
+  mapDepartmentDto,
   mapUserDto,
   getRoleDisplayName,
 } from "../../services/api";
 import "./SuperAdminPanel.css";
 import StatsCards from "../shared/StatsCards";
-import PerformansPanel from "../shared/PerformansPanel";
-import ElanPanel from "../shared/ElanPanel";
+import PerformancePanel from "../shared/PerformancePanel";
+import AnnouncementPanel from "../shared/AnnouncementPanel";
 import ActivityLog from "../shared/ActivityLog";
 import { addLog } from "../shared/logHelper";
 import RankSelect from "../shared/RankSelect";
@@ -40,12 +40,12 @@ interface SuperAdminPanelProps {
   onLogout: () => void;
 }
 
-const generateLoginParol = (adSoyad: string) => {
-  const hisseler = adSoyad.trim().split(" ");
-  if (hisseler.length < 2) return { login: "", parol: "" };
-  const ad = hisseler[0];
-  const soyad = hisseler[1];
-  const login = (ad.charAt(0) + "." + soyad)
+const generateCredentials = (fullName: string) => {
+  const parts = fullName.trim().split(" ");
+  if (parts.length < 2) return { login: "", password: "" };
+  const firstName = parts[0];
+  const lastName = parts[1];
+  const login = (firstName.charAt(0) + "." + lastName)
     .toLowerCase()
     .replace(/ə/g, "e")
     .replace(/ş/g, "s")
@@ -61,9 +61,9 @@ const generateLoginParol = (adSoyad: string) => {
     .replace(/Ğ/g, "g")
     .replace(/Ü/g, "u")
     .replace(/Ö/g, "o");
-  const parol =
-    soyad.charAt(0).toUpperCase() + soyad.slice(1).toLowerCase() + "123";
-  return { login, parol };
+  const password =
+    lastName.charAt(0).toUpperCase() + lastName.slice(1).toLowerCase() + "123";
+  return { login, password };
 };
 
 function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
@@ -77,71 +77,71 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
   const [activePage, setActivePage] = useState<PageType>("companies");
   const [companies, setCompanies] = useState<Company[]>([]);
   const [users, setUsers] = useState<User[]>([]);
-  const [bolmeler, setBolmeler] = useState<Bolme[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
 
   // Müəssisə formu
-  const [newCompanyAd, setNewCompanyAd] = useState("");
+  const [newCompanyName, setNewCompanyName] = useState("");
   const [newCompanyAdminLogin, setNewCompanyAdminLogin] = useState("");
-  const [newCompanyAdminParol, setNewCompanyAdminParol] = useState("");
-  const [newCompanyAdminAdSoyad, setNewCompanyAdminAdSoyad] = useState("");
+  const [newCompanyAdminPassword, setNewCompanyAdminPassword] = useState("");
+  const [newCompanyAdminFullName, setNewCompanyAdminFullName] = useState("");
   const [newCompanyLogo, setNewCompanyLogo] = useState<string | undefined>(
     undefined,
   );
 
   // Müəssisə redaktə
   const [editCompanyId, setEditCompanyId] = useState<string | null>(null);
-  const [editCompanyAd, setEditCompanyAd] = useState("");
+  const [editCompanyName, setEditCompanyName] = useState("");
   const [editCompanyLogo, setEditCompanyLogo] = useState<string | undefined>(
     undefined,
   );
 
   // Bölmə formu
-  const [newBolmeAd, setNewBolmeAd] = useState("");
-  const [newBolmeCompanyId, setNewBolmeCompanyId] = useState("");
-  const [newBolmeAdminLogin, setNewBolmeAdminLogin] = useState("");
-  const [newBolmeAdminParol, setNewBolmeAdminParol] = useState("");
-  const [newBolmeAdminAdSoyad, setNewBolmeAdminAdSoyad] = useState("");
+  const [newDepartmentName, setNewDepartmentName] = useState("");
+  const [newDepartmentCompanyId, setNewDepartmentCompanyId] = useState("");
+  const [newDepartmentAdminLogin, setNewDepartmentAdminLogin] = useState("");
+  const [newDepartmentAdminPassword, setNewDepartmentAdminPassword] = useState("");
+  const [newDepartmentAdminFullName, setNewDepartmentAdminFullName] = useState("");
 
   // Bölmə redaktə
-  const [redakteBolmeId, setRedakteBolmeId] = useState<string | null>(null);
-  const [redakteBolmeAd, setRedakteBolmeAd] = useState("");
+  const [editingDepartmentId, setEditingDepartmentId] = useState<string | null>(null);
+  const [editDepartmentName, setEditDepartmentName] = useState("");
 
   // İstifadəçi formu
   const [newUserLogin, setNewUserLogin] = useState("");
-  const [newUserParol, setNewUserParol] = useState("");
-  const [newUserAdSoyad, setNewUserAdSoyad] = useState("");
-  const [newUserAtaAdi, setNewUserAtaAdi] = useState("");
-  const [newUserRutbe, setNewUserRutbe] = useState("");
-  const [newUserVezife, setNewUserVezife] = useState("");
-  const [newUserRol, setNewUserRol] = useState("İşçi");
+  const [newUserPassword, setNewUserPassword] = useState("");
+  const [newUserFullName, setNewUserFullName] = useState("");
+  const [newUserFatherName, setNewUserFatherName] = useState("");
+  const [newUserRank, setNewUserRank] = useState("");
+  const [newUserPosition, setNewUserPosition] = useState("");
+  const [newUserRole, setNewUserRole] = useState("Employee");
   const [newUserCompanyId, setNewUserCompanyId] = useState("");
-  const [newUserBolmeId, setNewUserBolmeId] = useState("");
+  const [newUserDepartmentId, setNewUserDepartmentId] = useState("");
 
   // İstifadəçi redaktə
-  const [redakteUserId, setRedakteUserId] = useState<string | null>(null);
-  const [redakteAdSoyad, setRedakteAdSoyad] = useState("");
-  const [redakteAtaAdi, setRedakteAtaAdi] = useState("");
-  const [redakteRutbe, setRedakteRutbe] = useState("");
-  const [redakteVezife, setRedakteVezife] = useState("");
+  const [editingUserLogin, setEditingUserLogin] = useState<string | null>(null);
+  const [editFullName, setEditFullName] = useState("");
+  const [editFatherName, setEditFatherName] = useState("");
+  const [editRank, setEditRank] = useState("");
+  const [editPosition, setEditPosition] = useState("");
 
-  const [xeta, setXeta] = useState("");
-  const [ugurlu, setUgurlu] = useState("");
-  const [yeniParolTekrar, setYeniParolTekrar] = useState("");
-  const [gorunenParollar, setGorunenParollar] = useState<string[]>([]);
-  const [parolDeyisenLogin, setParolDeyisenLogin] = useState<string | null>(
+  const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [visiblePasswords, setVisiblePasswords] = useState<string[]>([]);
+  const [passwordEditingLogin, setPasswordEditingLogin] = useState<string | null>(
     null,
   );
-  const [yeniParol, setYeniParol] = useState("");
+  const [newPassword, setNewPassword] = useState("");
 
   const loadData = async () => {
     try {
       const [mData, bData, uData] = await Promise.all([
-        muessiselerAPI.getAll(),
-        bolmelerAPI.getAll(),
+        institutionsAPI.getAll(),
+        departmentsAPI.getAll(),
         usersAPI.getAll(),
       ]);
-      setCompanies((mData || []).map(mapMuessiseDto) as Company[]);
-      setBolmeler((bData || []).map(mapBolmeDto) as Bolme[]);
+      setCompanies((mData || []).map(mapInstitutionDto) as Company[]);
+      setDepartments((bData || []).map(mapDepartmentDto) as Department[]);
       setUsers((uData || []).map(mapUserDto) as User[]);
     } catch {
       /* ignore */
@@ -152,261 +152,261 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
     loadData();
   }, []);
 
-  const showUgurlu = (msg: string) => {
-    setUgurlu(msg);
-    setTimeout(() => setUgurlu(""), 3000);
+  const showSuccess = (msg: string) => {
+    setSuccessMessage(msg);
+    setTimeout(() => setSuccessMessage(""), 3000);
   };
 
   const handleAddCompany = async () => {
     if (
-      !newCompanyAd.trim() ||
+      !newCompanyName.trim() ||
       !newCompanyAdminLogin.trim() ||
-      !newCompanyAdminParol.trim() ||
-      !newCompanyAdminAdSoyad.trim()
+      !newCompanyAdminPassword.trim() ||
+      !newCompanyAdminFullName.trim()
     ) {
-      setXeta("Bütün sahələri doldurun");
+      setError("Bütün sahələri doldurun");
       return;
     }
     try {
-      await muessiselerAPI.create({
-        Ad: newCompanyAd.trim(),
-        AdminFullName: newCompanyAdminAdSoyad.trim(),
-        AdminUsername: newCompanyAdminLogin.trim(),
-        AdminPassword: newCompanyAdminParol.trim(),
-        Logo: newCompanyLogo,
+      await institutionsAPI.create({
+        name: newCompanyName.trim(),
+        adminFullName: newCompanyAdminFullName.trim(),
+        adminUsername: newCompanyAdminLogin.trim(),
+        adminPassword: newCompanyAdminPassword.trim(),
+        logo: newCompanyLogo,
       });
-      setNewCompanyAd("");
+      setNewCompanyName("");
       setNewCompanyAdminLogin("");
-      setNewCompanyAdminParol("");
-      setNewCompanyAdminAdSoyad("");
+      setNewCompanyAdminPassword("");
+      setNewCompanyAdminFullName("");
       setNewCompanyLogo(undefined);
-      setXeta("");
+      setError("");
       addLog(
-        "istifadeci_yarat",
-        currentUser.adSoyad,
+        "institution_created",
+        currentUser.fullName,
         currentUser.login,
-        `"${newCompanyAd}" müəssisəsini yaratdı`,
+        `"${newCompanyName}" müəssisəsini yaratdı`,
       );
-      showUgurlu("Müəssisə uğurla yaradıldı");
+      showSuccess("Müəssisə uğurla yaradıldı");
       await loadData();
     } catch (err: any) {
-      setXeta(err.message || "Xəta baş verdi");
+      setError(err.message || "Xəta baş verdi");
     }
   };
 
   const handleDeleteCompany = async (companyId: string) => {
-    const silinen = companies.find((c) => c.id === companyId);
+    const targetCompany = companies.find((c) => c.id === companyId);
     try {
-      await muessiselerAPI.delete(companyId);
+      await institutionsAPI.delete(companyId);
       addLog(
-        "istifadeci_sil",
-        currentUser.adSoyad,
+        "institution_deleted",
+        currentUser.fullName,
         currentUser.login,
-        `"${silinen?.ad || companyId}" müəssisəsini sildi`,
+        `"${targetCompany?.name || companyId}" müəssisəsini sildi`,
       );
-      showUgurlu("Müəssisə silindi");
+      showSuccess("Müəssisə silindi");
       await loadData();
     } catch (err: any) {
-      setXeta(err.message || "Xəta baş verdi");
+      setError(err.message || "Xəta baş verdi");
     }
   };
 
   const handleEditCompany = async (companyId: string) => {
     try {
-      await muessiselerAPI.update(companyId, {
-        Ad: editCompanyAd,
-        Logo: editCompanyLogo !== undefined ? editCompanyLogo : undefined,
+      await institutionsAPI.update(companyId, {
+        name: editCompanyName,
+        logo: editCompanyLogo !== undefined ? editCompanyLogo : undefined,
       });
       setEditCompanyId(null);
-      setEditCompanyAd("");
+      setEditCompanyName("");
       setEditCompanyLogo(undefined);
-      showUgurlu("Müəssisə uğurla yeniləndi");
+      showSuccess("Müəssisə uğurla yeniləndi");
       await loadData();
     } catch (err: any) {
-      setXeta(err.message || "Xəta baş verdi");
+      setError(err.message || "Xəta baş verdi");
     }
   };
 
-  const handleAddBolme = async () => {
+  const handleAddDepartment = async () => {
     if (
-      !newBolmeAd.trim() ||
-      !newBolmeCompanyId ||
-      !newBolmeAdminLogin.trim() ||
-      !newBolmeAdminParol.trim() ||
-      !newBolmeAdminAdSoyad.trim()
+      !newDepartmentName.trim() ||
+      !newDepartmentCompanyId ||
+      !newDepartmentAdminLogin.trim() ||
+      !newDepartmentAdminPassword.trim() ||
+      !newDepartmentAdminFullName.trim()
     ) {
-      setXeta("Bütün sahələri doldurun");
+      setError("Bütün sahələri doldurun");
       return;
     }
     try {
-      await bolmelerAPI.create({
-        Ad: newBolmeAd.trim(),
-        MuessiseId: newBolmeCompanyId,
-        AdminFullName: newBolmeAdminAdSoyad.trim(),
-        AdminUsername: newBolmeAdminLogin.trim(),
-        AdminPassword: newBolmeAdminParol.trim(),
+      await departmentsAPI.create({
+        name: newDepartmentName.trim(),
+        institutionId: newDepartmentCompanyId,
+        adminFullName: newDepartmentAdminFullName.trim(),
+        adminUsername: newDepartmentAdminLogin.trim(),
+        adminPassword: newDepartmentAdminPassword.trim(),
       });
-      setNewBolmeAd("");
-      setNewBolmeCompanyId("");
-      setNewBolmeAdminLogin("");
-      setNewBolmeAdminParol("");
-      setNewBolmeAdminAdSoyad("");
-      setXeta("");
+      setNewDepartmentName("");
+      setNewDepartmentCompanyId("");
+      setNewDepartmentAdminLogin("");
+      setNewDepartmentAdminPassword("");
+      setNewDepartmentAdminFullName("");
+      setError("");
       addLog(
-        "istifadeci_yarat",
-        currentUser.adSoyad,
+        "department_created",
+        currentUser.fullName,
         currentUser.login,
-        `"${newBolmeAd}" bölməsini yaratdı`,
+        `"${newDepartmentName}" bölməsini yaratdı`,
       );
-      showUgurlu("Bölmə uğurla yaradıldı");
+      showSuccess("Bölmə uğurla yaradıldı");
       await loadData();
     } catch (err: any) {
-      setXeta(err.message || "Xəta baş verdi");
+      setError(err.message || "Xəta baş verdi");
     }
   };
 
-  const handleDeleteBolme = async (bolmeId: string) => {
+  const handleDeleteDepartment = async (departmentId: string) => {
     try {
-      await bolmelerAPI.delete(bolmeId);
-      showUgurlu("Bölmə silindi");
+      await departmentsAPI.delete(departmentId);
+      showSuccess("Bölmə silindi");
       await loadData();
     } catch (err: any) {
-      setXeta(err.message || "Xəta baş verdi");
+      setError(err.message || "Xəta baş verdi");
     }
   };
 
-  const handleRedakteBolme = async (bolmeId: string) => {
-    if (!redakteBolmeAd.trim()) return;
+  const handleEditDepartment = async (departmentId: string) => {
+    if (!editDepartmentName.trim()) return;
     try {
-      await bolmelerAPI.update(bolmeId, { Ad: redakteBolmeAd.trim() });
-      setRedakteBolmeId(null);
-      setRedakteBolmeAd("");
-      showUgurlu("Bölmə adı dəyişdirildi");
+      await departmentsAPI.update(departmentId, { name: editDepartmentName.trim() });
+      setEditingDepartmentId(null);
+      setEditDepartmentName("");
+      showSuccess("Bölmə adı dəyişdirildi");
       await loadData();
     } catch (err: any) {
-      setXeta(err.message || "Xəta baş verdi");
+      setError(err.message || "Xəta baş verdi");
     }
   };
 
   const handleAddUser = async () => {
     if (
       !newUserLogin.trim() ||
-      !newUserParol.trim() ||
-      !newUserAdSoyad.trim() ||
+      !newUserPassword.trim() ||
+      !newUserFullName.trim() ||
       !newUserCompanyId
     ) {
-      setXeta("Bütün məcburi sahələri doldurun");
+      setError("Bütün məcburi sahələri doldurun");
       return;
     }
     if (users.find((u) => u.login === newUserLogin.trim())) {
-      setXeta("Bu login artıq istifadə olunub");
+      setError("Bu login artıq istifadə olunub");
       return;
     }
     try {
       await authAPI.register({
-        FullName: newUserAdSoyad.trim(),
-        Username: newUserLogin.trim(),
-        Password: newUserParol.trim(),
-        Role: newUserRol,
-        AtaAdi: newUserAtaAdi.trim(),
-        Rutbe: newUserRutbe,
-        Vezife: newUserVezife.trim(),
-        MuessiseId: newUserCompanyId || null,
-        BolmeId: newUserBolmeId || null,
+        fullName: newUserFullName.trim(),
+        username: newUserLogin.trim(),
+        password: newUserPassword.trim(),
+        role: newUserRole,
+        fatherName: newUserFatherName.trim(),
+        rank: newUserRank,
+        position: newUserPosition.trim(),
+        institutionId: newUserCompanyId || null,
+        departmentId: newUserDepartmentId || null,
       });
       setNewUserLogin("");
-      setNewUserParol("");
-      setNewUserAdSoyad("");
-      setNewUserAtaAdi("");
-      setNewUserRutbe("");
-      setNewUserVezife("");
-      setNewUserRol("İşçi");
+      setNewUserPassword("");
+      setNewUserFullName("");
+      setNewUserFatherName("");
+      setNewUserRank("");
+      setNewUserPosition("");
+      setNewUserRole("Employee");
       setNewUserCompanyId("");
-      setNewUserBolmeId("");
-      setXeta("");
+      setNewUserDepartmentId("");
+      setError("");
       addLog(
-        "istifadeci_yarat",
-        currentUser.adSoyad,
+        "user_created",
+        currentUser.fullName,
         currentUser.login,
-        `"${newUserAdSoyad}" istifadəçisini yaratdı`,
+        `"${newUserFullName}" istifadəçisini yaratdı`,
       );
-      showUgurlu("İstifadəçi uğurla yaradıldı");
+      showSuccess("İstifadəçi uğurla yaradıldı");
       await loadData();
     } catch (err: any) {
-      setXeta(err.message || "Xəta baş verdi");
+      setError(err.message || "Xəta baş verdi");
     }
   };
 
   const handleDeleteUser = async (login: string) => {
-    const silinən = users.find((u) => u.login === login);
-    if (!silinən?.id) return;
+    const targetUser = users.find((u) => u.login === login);
+    if (!targetUser?.id) return;
     try {
-      await usersAPI.delete(silinən.id);
+      await usersAPI.delete(targetUser.id);
       addLog(
-        "istifadeci_sil",
-        currentUser.adSoyad,
+        "user_deleted",
+        currentUser.fullName,
         currentUser.login,
-        `"${silinən.adSoyad}" istifadəçisini sildi`,
+        `"${targetUser.fullName}" istifadəçisini sildi`,
       );
-      showUgurlu("İstifadəçi silindi");
+      showSuccess("İstifadəçi silindi");
       await loadData();
     } catch (err: any) {
-      setXeta(err.message || "Xəta baş verdi");
+      setError(err.message || "Xəta baş verdi");
     }
   };
 
-  const handleRedakteUser = async (login: string) => {
+  const handleEditUser = async (login: string) => {
     const user = users.find((u) => u.login === login);
     if (!user?.id) return;
     try {
       await usersAPI.update(user.id, {
-        FullName: redakteAdSoyad.trim() || user.adSoyad,
-        Role: user.rol,
-        AtaAdi: redakteAtaAdi.trim() || user.ataAdi || "",
-        Rutbe: redakteRutbe.trim() || user.rutbe || "",
-        Vezife: redakteVezife.trim() || user.vezife || "",
+        fullName: editFullName.trim() || user.fullName,
+        role: user.role,
+        fatherName: editFatherName.trim() || user.fatherName || "",
+        rank: editRank.trim() || user.rank || "",
+        position: editPosition.trim() || user.position || "",
       });
-      setRedakteUserId(null);
-      showUgurlu("İstifadəçi yeniləndi");
+      setEditingUserLogin(null);
+      showSuccess("İstifadəçi yeniləndi");
       await loadData();
     } catch (err: any) {
-      setXeta(err.message || "Xəta baş verdi");
+      setError(err.message || "Xəta baş verdi");
     }
   };
 
-  const toggleParol = (login: string) => {
-    setGorunenParollar((prev) =>
+  const togglePasswordVisibility = (login: string) => {
+    setVisiblePasswords((prev) =>
       prev.includes(login) ? prev.filter((l) => l !== login) : [...prev, login],
     );
   };
 
-  const handleChangeParol = async (login: string) => {
-    if (!yeniParol.trim()) {
-      setXeta("Yeni parolu daxil edin");
+  const handleChangePassword = async (login: string) => {
+    if (!newPassword.trim()) {
+      setError("Yeni parolu daxil edin");
       return;
     }
-    if (yeniParol !== yeniParolTekrar) {
-      setXeta("Parollar uyğun gəlmir");
+    if (newPassword !== confirmNewPassword) {
+      setError("Parollar uyğun gəlmir");
       return;
     }
     const user = users.find((u) => u.login === login);
     if (!user?.id) {
-      setXeta("İstifadəçi tapılmadı");
+      setError("İstifadəçi tapılmadı");
       return;
     }
     try {
       await usersAPI.update(user.id, {
-        FullName: user.adSoyad,
-        Role: user.rol,
-        NewPassword: yeniParol.trim(),
+        fullName: user.fullName,
+        role: user.role,
+        newPassword: newPassword.trim(),
       });
-      setParolDeyisenLogin(null);
-      setYeniParol("");
-      setYeniParolTekrar("");
-      setXeta("");
-      showUgurlu("Parol uğurla dəyişdirildi");
+      setPasswordEditingLogin(null);
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setError("");
+      showSuccess("Parol uğurla dəyişdirildi");
     } catch (err: any) {
-      setXeta(err.message || "Xəta baş verdi");
+      setError(err.message || "Xəta baş verdi");
     }
   };
 
@@ -471,8 +471,8 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                   <label>Müəssisə adı *</label>
                   <input
                     type="text"
-                    value={newCompanyAd}
-                    onChange={(e) => setNewCompanyAd(e.target.value)}
+                    value={newCompanyName}
+                    onChange={(e) => setNewCompanyName(e.target.value)}
                     placeholder="Müəssisənin adı"
                   />
                 </div>
@@ -480,8 +480,8 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                   <label>Müəssisə rəhbəri adı soyadı *</label>
                   <input
                     type="text"
-                    value={newCompanyAdminAdSoyad}
-                    onChange={(e) => setNewCompanyAdminAdSoyad(e.target.value)}
+                    value={newCompanyAdminFullName}
+                    onChange={(e) => setNewCompanyAdminFullName(e.target.value)}
                     placeholder="Ad Soyad"
                   />
                 </div>
@@ -498,8 +498,8 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                   <label>Müəssisə rəhbəri parol *</label>
                   <input
                     type="password"
-                    value={newCompanyAdminParol}
-                    onChange={(e) => setNewCompanyAdminParol(e.target.value)}
+                    value={newCompanyAdminPassword}
+                    onChange={(e) => setNewCompanyAdminPassword(e.target.value)}
                     placeholder="Parol"
                   />
                 </div>
@@ -526,10 +526,10 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                   )}
                 </div>
               </div>
-              {xeta && activePage === "companies" && (
-                <p className="sa-xeta">{xeta}</p>
+              {error && activePage === "companies" && (
+                <p className="sa-xeta">{error}</p>
               )}
-              {ugurlu && <p className="sa-ugurlu">{ugurlu}</p>}
+              {successMessage && <p className="sa-ugurlu">{successMessage}</p>}
               <button className="sa-btn-primary" onClick={handleAddCompany}>
                 <FaPlus /> Müəssisə yarat
               </button>
@@ -550,13 +550,13 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                             className="sa-company-logo-thumb"
                           />
                         )}
-                        <span className="sa-list-item-ad">{c.ad}</span>
+                        <span className="sa-list-item-ad">{c.name}</span>
                       </div>
                       <span className="sa-list-item-meta">
-                        Müəssisə rəhbəri: {c.adminLogin} • {c.yaranmaTarixi}
+                        Müəssisə rəhbəri: {c.adminLogin} • {c.createdAt}
                       </span>
                       <span className="sa-list-item-meta">
-                        {bolmeler.filter((b) => b.companyId === c.id).length}{" "}
+                        {departments.filter((b) => b.companyId === c.id).length}{" "}
                         bölmə •{" "}
                         {users.filter((u) => u.companyId === c.id).length}{" "}
                         istifadəçi
@@ -565,8 +565,8 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                         <div className="sa-edit-form">
                           <input
                             type="text"
-                            value={editCompanyAd}
-                            onChange={(e) => setEditCompanyAd(e.target.value)}
+                            value={editCompanyName}
+                            onChange={(e) => setEditCompanyName(e.target.value)}
                             placeholder="Müəssisə adı"
                             className="sa-edit-input"
                           />
@@ -618,9 +618,9 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                               className="sa-btn-cancel sa-btn-sm"
                               onClick={() => {
                                 setEditCompanyId(null);
-                                setEditCompanyAd("");
+                                setEditCompanyName("");
                                 setEditCompanyLogo(undefined);
-                                setXeta("");
+                                setError("");
                               }}
                             >
                               <FaTimes /> Ləğv et
@@ -634,9 +634,9 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                         className="sa-btn-edit"
                         onClick={() => {
                           setEditCompanyId(c.id);
-                          setEditCompanyAd(c.ad);
+                          setEditCompanyName(c.name);
                           setEditCompanyLogo(undefined);
-                          setXeta("");
+                          setError("");
                         }}
                         title="Redaktə et"
                       >
@@ -666,13 +666,13 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                 <div className="sa-form-group">
                   <label>Müəssisə *</label>
                   <select
-                    value={newBolmeCompanyId}
-                    onChange={(e) => setNewBolmeCompanyId(e.target.value)}
+                    value={newDepartmentCompanyId}
+                    onChange={(e) => setNewDepartmentCompanyId(e.target.value)}
                   >
                     <option value="">Müəssisə seçin</option>
                     {companies.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.ad}
+                        {c.name}
                       </option>
                     ))}
                   </select>
@@ -681,8 +681,8 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                   <label>Bölmə adı *</label>
                   <input
                     type="text"
-                    value={newBolmeAd}
-                    onChange={(e) => setNewBolmeAd(e.target.value)}
+                    value={newDepartmentName}
+                    onChange={(e) => setNewDepartmentName(e.target.value)}
                     placeholder="Bölmənin adı"
                   />
                 </div>
@@ -690,8 +690,8 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                   <label>Bölmə rəhbəri adı soyadı *</label>
                   <input
                     type="text"
-                    value={newBolmeAdminAdSoyad}
-                    onChange={(e) => setNewBolmeAdminAdSoyad(e.target.value)}
+                    value={newDepartmentAdminFullName}
+                    onChange={(e) => setNewDepartmentAdminFullName(e.target.value)}
                     placeholder="Ad Soyad"
                   />
                 </div>
@@ -699,8 +699,8 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                   <label>Bölmə rəhbəri login *</label>
                   <input
                     type="text"
-                    value={newBolmeAdminLogin}
-                    onChange={(e) => setNewBolmeAdminLogin(e.target.value)}
+                    value={newDepartmentAdminLogin}
+                    onChange={(e) => setNewDepartmentAdminLogin(e.target.value)}
                     placeholder="Login"
                   />
                 </div>
@@ -708,58 +708,58 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                   <label>Bölmə rəhbəri parol *</label>
                   <input
                     type="password"
-                    value={newBolmeAdminParol}
-                    onChange={(e) => setNewBolmeAdminParol(e.target.value)}
+                    value={newDepartmentAdminPassword}
+                    onChange={(e) => setNewDepartmentAdminPassword(e.target.value)}
                     placeholder="Parol"
                   />
                 </div>
               </div>
-              {xeta && activePage === "bolmeler" && (
-                <p className="sa-xeta">{xeta}</p>
+              {error && activePage === "bolmeler" && (
+                <p className="sa-xeta">{error}</p>
               )}
-              {ugurlu && <p className="sa-ugurlu">{ugurlu}</p>}
-              <button className="sa-btn-primary" onClick={handleAddBolme}>
+              {successMessage && <p className="sa-ugurlu">{successMessage}</p>}
+              <button className="sa-btn-primary" onClick={handleAddDepartment}>
                 <FaPlus /> Bölmə yarat
               </button>
             </div>
 
             <div className="sa-list">
-              {bolmeler.length === 0 ? (
+              {departments.length === 0 ? (
                 <p className="sa-bos">Hələ bölmə yoxdur</p>
               ) : (
                 companies.map((c) => {
-                  const cBolmeler = bolmeler.filter(
+                  const companyDepartments = departments.filter(
                     (b) => b.companyId === c.id,
                   );
-                  if (cBolmeler.length === 0) return null;
+                  if (companyDepartments.length === 0) return null;
                   return (
                     <div key={c.id} className="sa-group">
-                      <p className="sa-group-title">{c.ad}</p>
-                      {cBolmeler.map((b) => (
+                      <p className="sa-group-title">{c.name}</p>
+                      {companyDepartments.map((b) => (
                         <div key={b.id} className="sa-list-item">
                           <div className="sa-list-item-info">
-                            {redakteBolmeId === b.id ? (
+                            {editingDepartmentId === b.id ? (
                               <div className="sa-redakte-row">
                                 <input
                                   type="text"
-                                  value={redakteBolmeAd}
+                                  value={editDepartmentName}
                                   onChange={(e) =>
-                                    setRedakteBolmeAd(e.target.value)
+                                    setEditDepartmentName(e.target.value)
                                   }
                                   className="sa-edit-input"
                                   autoFocus
                                 />
                                 <button
                                   className="sa-btn-primary sa-btn-sm"
-                                  onClick={() => handleRedakteBolme(b.id)}
+                                  onClick={() => handleEditDepartment(b.id)}
                                 >
                                   Saxla
                                 </button>
                                 <button
                                   className="sa-btn-cancel sa-btn-sm"
                                   onClick={() => {
-                                    setRedakteBolmeId(null);
-                                    setRedakteBolmeAd("");
+                                    setEditingDepartmentId(null);
+                                    setEditDepartmentName("");
                                   }}
                                 >
                                   Ləğv et
@@ -767,10 +767,10 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                               </div>
                             ) : (
                               <>
-                                <span className="sa-list-item-ad">{b.ad}</span>
+                                <span className="sa-list-item-ad">{b.name}</span>
                                 <span className="sa-list-item-meta">
                                   {
-                                    users.filter((u) => u.bolmeId === b.id)
+                                    users.filter((u) => u.departmentId === b.id)
                                       .length
                                   }{" "}
                                   istifadəçi
@@ -782,8 +782,8 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                             <button
                               className="sa-btn-edit"
                               onClick={() => {
-                                setRedakteBolmeId(b.id);
-                                setRedakteBolmeAd(b.ad);
+                                setEditingDepartmentId(b.id);
+                                setEditDepartmentName(b.name);
                               }}
                               title="Redaktə et"
                             >
@@ -791,7 +791,7 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                             </button>
                             <button
                               className="sa-btn-delete"
-                              onClick={() => handleDeleteBolme(b.id)}
+                              onClick={() => handleDeleteDepartment(b.id)}
                             >
                               <FaTrash />
                             </button>
@@ -817,15 +817,15 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                   <label>Ad Soyad *</label>
                   <input
                     type="text"
-                    value={newUserAdSoyad}
+                    value={newUserFullName}
                     onChange={(e) => {
-                      setNewUserAdSoyad(e.target.value);
-                      const { login, parol } = generateLoginParol(
+                      setNewUserFullName(e.target.value);
+                      const { login, password } = generateCredentials(
                         e.target.value,
                       );
                       if (login) {
                         setNewUserLogin(login);
-                        setNewUserParol(parol);
+                        setNewUserPassword(password);
                       }
                     }}
                     placeholder="Ad Soyad"
@@ -835,21 +835,21 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                   <label>Ata adı</label>
                   <input
                     type="text"
-                    value={newUserAtaAdi}
-                    onChange={(e) => setNewUserAtaAdi(e.target.value)}
+                    value={newUserFatherName}
+                    onChange={(e) => setNewUserFatherName(e.target.value)}
                     placeholder="Ata adı"
                   />
                 </div>
                 <div className="sa-form-group">
                   <label>Rütbə</label>
-                  <RankSelect value={newUserRutbe} onChange={setNewUserRutbe} />
+                  <RankSelect value={newUserRank} onChange={setNewUserRank} />
                 </div>
                 <div className="sa-form-group">
                   <label>Vəzifə</label>
                   <input
                     type="text"
-                    value={newUserVezife}
-                    onChange={(e) => setNewUserVezife(e.target.value)}
+                    value={newUserPosition}
+                    onChange={(e) => setNewUserPosition(e.target.value)}
                     placeholder="Vəzifə"
                   />
                 </div>
@@ -866,19 +866,19 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                   <label>Parol *</label>
                   <input
                     type="text"
-                    value={newUserParol}
-                    onChange={(e) => setNewUserParol(e.target.value)}
+                    value={newUserPassword}
+                    onChange={(e) => setNewUserPassword(e.target.value)}
                     placeholder="Parol (avtomatik)"
                   />
                 </div>
                 <div className="sa-form-group">
                   <label>Rol *</label>
                   <select
-                    value={newUserRol}
-                    onChange={(e) => setNewUserRol(e.target.value)}
+                    value={newUserRole}
+                    onChange={(e) => setNewUserRole(e.target.value)}
                   >
-                    <option value="İşçi">İşçi</option>
-                    <option value="BolmeAdmin">Bölmə rəhbəri</option>
+                    <option value="Employee">İşçi</option>
+                    <option value="DepartmentAdmin">Bölmə rəhbəri</option>
                     <option value="Admin">Müəssisə rəhbəri</option>
                   </select>
                 </div>
@@ -888,13 +888,13 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                     value={newUserCompanyId}
                     onChange={(e) => {
                       setNewUserCompanyId(e.target.value);
-                      setNewUserBolmeId("");
+                      setNewUserDepartmentId("");
                     }}
                   >
                     <option value="">Müəssisə seçin</option>
                     {companies.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.ad}
+                        {c.name}
                       </option>
                     ))}
                   </select>
@@ -902,76 +902,76 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                 <div className="sa-form-group">
                   <label>Bölmə</label>
                   <select
-                    value={newUserBolmeId}
-                    onChange={(e) => setNewUserBolmeId(e.target.value)}
+                    value={newUserDepartmentId}
+                    onChange={(e) => setNewUserDepartmentId(e.target.value)}
                     disabled={!newUserCompanyId}
                   >
                     <option value="">Bölmə seçin (istəyə görə)</option>
-                    {bolmeler
+                    {departments
                       .filter((b) => b.companyId === newUserCompanyId)
                       .map((b) => (
                         <option key={b.id} value={b.id}>
-                          {b.ad}
+                          {b.name}
                         </option>
                       ))}
                   </select>
                 </div>
               </div>
-              {xeta && activePage === "users" && (
-                <p className="sa-xeta">{xeta}</p>
+              {error && activePage === "users" && (
+                <p className="sa-xeta">{error}</p>
               )}
-              {ugurlu && <p className="sa-ugurlu">{ugurlu}</p>}
+              {successMessage && <p className="sa-ugurlu">{successMessage}</p>}
               <button className="sa-btn-primary" onClick={handleAddUser}>
                 <FaPlus /> İstifadəçi yarat
               </button>
             </div>
 
             <div className="sa-list">
-              {users.filter((u) => u.rol !== "SuperAdmin").length === 0 ? (
+              {users.filter((u) => u.role !== "SuperAdmin").length === 0 ? (
                 <p className="sa-bos">Hələ istifadəçi yoxdur</p>
               ) : (
                 companies.map((c) => {
-                  const cUsers = users.filter((u) => u.companyId === c.id);
-                  if (cUsers.length === 0) return null;
+                  const companyUsers = users.filter((u) => u.companyId === c.id);
+                  if (companyUsers.length === 0) return null;
                   return (
                     <div key={c.id} className="sa-group">
-                      <p className="sa-group-title">{c.ad}</p>
-                      {cUsers.map((u) => (
+                      <p className="sa-group-title">{c.name}</p>
+                      {companyUsers.map((u) => (
                         <div key={u.login} className="sa-list-item">
                           <div className="sa-list-item-info">
                             <span className="sa-list-item-ad">
-                              {u.adSoyad}
-                              {u.rutbe && (
+                              {u.fullName}
+                              {u.rank && (
                                 <span className="sa-rutbe-badge">
                                   {" "}
-                                  • {u.rutbe}
+                                  • {u.rank}
                                 </span>
                               )}
                             </span>
                             <span className="sa-list-item-meta">
-                              {u.login} • {getRoleDisplayName(u.rol)}
-                              {u.bolmeId &&
-                                ` • ${bolmeler.find((b) => b.id === u.bolmeId)?.ad || ""}`}
-                              {u.ataAdi && ` • Ata adı: ${u.ataAdi}`}
-                              {u.vezife && ` • ${u.vezife}`}
+                              {u.login} • {getRoleDisplayName(u.role)}
+                              {u.departmentId &&
+                                ` • ${departments.find((b) => b.id === u.departmentId)?.name || ""}`}
+                              {u.fatherName && ` • Ata adı: ${u.fatherName}`}
+                              {u.position && ` • ${u.position}`}
                             </span>
                             <span className="sa-list-item-parol">
                               🔑 Parol:{" "}
                               <span className="parol-text">
-                                {gorunenParollar.includes(u.login)
-                                  ? u.parol
+                                {visiblePasswords.includes(u.login)
+                                  ? u.password
                                   : "••••••••"}
                               </span>
                               <button
                                 className="sa-btn-icon"
-                                onClick={() => toggleParol(u.login)}
+                                onClick={() => togglePasswordVisibility(u.login)}
                                 title={
-                                  gorunenParollar.includes(u.login)
+                                  visiblePasswords.includes(u.login)
                                     ? "Gizlət"
                                     : "Göstər"
                                 }
                               >
-                                {gorunenParollar.includes(u.login) ? (
+                                {visiblePasswords.includes(u.login) ? (
                                   <FaEyeSlash />
                                 ) : (
                                   <FaEye />
@@ -980,10 +980,10 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                               <button
                                 className="sa-btn-icon"
                                 onClick={() => {
-                                  setParolDeyisenLogin(u.login);
-                                  setYeniParol("");
-                                  setYeniParolTekrar("");
-                                  setRedakteUserId(null);
+                                  setPasswordEditingLogin(u.login);
+                                  setNewPassword("");
+                                  setConfirmNewPassword("");
+                                  setEditingUserLogin(null);
                                 }}
                                 title="Parolu dəyişdir"
                               >
@@ -991,7 +991,7 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                               </button>
                             </span>
 
-                            {parolDeyisenLogin === u.login && (
+                            {passwordEditingLogin === u.login && (
                               <div
                                 style={{
                                   marginTop: 8,
@@ -1016,9 +1016,9 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                                     <input
                                       type="password"
                                       placeholder="Yeni parol"
-                                      value={yeniParol}
+                                      value={newPassword}
                                       onChange={(e) =>
-                                        setYeniParol(e.target.value)
+                                        setNewPassword(e.target.value)
                                       }
                                       autoFocus
                                       style={{
@@ -1032,9 +1032,9 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                                     <input
                                       type="password"
                                       placeholder="Parolu təkrarla"
-                                      value={yeniParolTekrar}
+                                      value={confirmNewPassword}
                                       onChange={(e) =>
-                                        setYeniParolTekrar(e.target.value)
+                                        setConfirmNewPassword(e.target.value)
                                       }
                                       style={{
                                         padding: "6px 10px",
@@ -1046,17 +1046,17 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                                 <div style={{ display: "flex", gap: 8 }}>
                                   <button
                                     className="sa-btn-primary sa-btn-sm"
-                                    onClick={() => handleChangeParol(u.login)}
+                                    onClick={() => handleChangePassword(u.login)}
                                   >
                                     Təsdiqlə
                                   </button>
                                   <button
                                     className="sa-btn-cancel sa-btn-sm"
                                     onClick={() => {
-                                      setParolDeyisenLogin(null);
-                                      setYeniParol("");
-                                      setYeniParolTekrar("");
-                                      setXeta("");
+                                      setPasswordEditingLogin(null);
+                                      setNewPassword("");
+                                      setConfirmNewPassword("");
+                                      setError("");
                                     }}
                                   >
                                     Ləğv et
@@ -1065,7 +1065,7 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                               </div>
                             )}
 
-                            {redakteUserId === u.login && (
+                            {editingUserLogin === u.login && (
                               <div
                                 style={{
                                   marginTop: 8,
@@ -1090,9 +1090,9 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                                     <input
                                       type="text"
                                       placeholder="Ad Soyad"
-                                      value={redakteAdSoyad}
+                                      value={editFullName}
                                       onChange={(e) =>
-                                        setRedakteAdSoyad(e.target.value)
+                                        setEditFullName(e.target.value)
                                       }
                                       style={{
                                         padding: "6px 10px",
@@ -1105,9 +1105,9 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                                     <input
                                       type="text"
                                       placeholder="Ata adı"
-                                      value={redakteAtaAdi}
+                                      value={editFatherName}
                                       onChange={(e) =>
-                                        setRedakteAtaAdi(e.target.value)
+                                        setEditFatherName(e.target.value)
                                       }
                                       style={{
                                         padding: "6px 10px",
@@ -1118,8 +1118,8 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                                   <div className="sa-form-group">
                                     <label>Rütbə</label>
                                     <RankSelect
-                                      value={redakteRutbe}
-                                      onChange={setRedakteRutbe}
+                                      value={editRank}
+                                      onChange={setEditRank}
                                       style={{ padding: "6px 10px", fontSize: 12 }}
                                     />
                                   </div>
@@ -1128,9 +1128,9 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                                     <input
                                       type="text"
                                       placeholder="Vəzifə"
-                                      value={redakteVezife}
+                                      value={editPosition}
                                       onChange={(e) =>
-                                        setRedakteVezife(e.target.value)
+                                        setEditPosition(e.target.value)
                                       }
                                       style={{
                                         padding: "6px 10px",
@@ -1142,13 +1142,13 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                                 <div style={{ display: "flex", gap: 8 }}>
                                   <button
                                     className="sa-btn-primary sa-btn-sm"
-                                    onClick={() => handleRedakteUser(u.login)}
+                                    onClick={() => handleEditUser(u.login)}
                                   >
                                     Yadda saxla
                                   </button>
                                   <button
                                     className="sa-btn-cancel sa-btn-sm"
-                                    onClick={() => setRedakteUserId(null)}
+                                    onClick={() => setEditingUserLogin(null)}
                                   >
                                     Ləğv et
                                   </button>
@@ -1161,12 +1161,12 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
                             <button
                               className="sa-btn-edit"
                               onClick={() => {
-                                setRedakteUserId(u.login);
-                                setRedakteAdSoyad(u.adSoyad);
-                                setRedakteAtaAdi(u.ataAdi || "");
-                                setRedakteRutbe(u.rutbe || "");
-                                setRedakteVezife(u.vezife || "");
-                                setParolDeyisenLogin(null);
+                                setEditingUserLogin(u.login);
+                                setEditFullName(u.fullName);
+                                setEditFatherName(u.fatherName || "");
+                                setEditRank(u.rank || "");
+                                setEditPosition(u.position || "");
+                                setPasswordEditingLogin(null);
                               }}
                               title="Redaktə et"
                             >
@@ -1192,14 +1192,14 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
         {activePage === "performans" && (
           <div className="sa-page">
             <h2 className="sa-page-title">Performans</h2>
-            <PerformansPanel users={users} currentUser={currentUser} />
+            <PerformancePanel users={users} currentUser={currentUser} />
           </div>
         )}
 
         {activePage === "elanlar" && (
           <div className="sa-page">
             <h2 className="sa-page-title">Elanlar</h2>
-            <ElanPanel users={users} currentUser={currentUser} />
+            <AnnouncementPanel users={users} currentUser={currentUser} />
           </div>
         )}
 

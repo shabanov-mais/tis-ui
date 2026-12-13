@@ -5,31 +5,31 @@ import './StatsCards.css'
 
 interface User {
   login: string
-  parol: string
-  rol: string
-  adSoyad: string
+  password: string
+  role: string
+  fullName: string
   companyId?: string
-  bolmeId?: string
+  departmentId?: string
 }
 
-interface ShexsStatus {
+interface AssigneeStatus {
   login: string
-  adSoyad: string
-  icraEdilib: boolean
+  fullName: string
+  isCompleted: boolean
   status?: string
 }
 
 interface NewTask {
   id: string
-  tapsirigAdi: string
-  qeyd: string
-  veren: string
-  verenLogin: string
-  secilmisShexsler: ShexsStatus[]
+  title: string
+  note: string
+  creatorName: string
+  creatorLogin: string
+  assignees: AssigneeStatus[]
   deadline: string
-  tamamlanib: boolean
-  tamamlanmaTarixi?: string
-  tecili?: boolean
+  isCompleted: boolean
+  completedAt?: string
+  isUrgent?: boolean
 }
 
 interface StatsCardsProps {
@@ -46,18 +46,18 @@ function StatsCards({ currentUser, allowedLogins }: StatsCardsProps) {
   }, [])
 
   const filteredTasks = tasks.filter(task => {
-    if (currentUser.rol === 'SuperAdmin') return true
+    if (currentUser.role === 'SuperAdmin') return true
     if (allowedLogins && allowedLogins.length > 0) {
-      const verendir = allowedLogins.includes(task.verenLogin)
-      const icracidir = task.secilmisShexsler.some(s => allowedLogins.includes(s.login))
-      return verendir || icracidir
+      const isCreator = allowedLogins.includes(task.creatorLogin)
+      const isAssignee = task.assignees.some(s => allowedLogins.includes(s.login))
+      return isCreator || isAssignee
     }
     return false
   })
 
   const allTasks = filteredTasks
-  const activeTasks = filteredTasks.filter(t => !t.tamamlanib)
-  const completedTasks = filteredTasks.filter(t => t.tamamlanib)
+  const activeTasks = filteredTasks.filter(t => !t.isCompleted)
+  const completedTasks = filteredTasks.filter(t => t.isCompleted)
 
   const getModalTasks = () => {
     if (activeModal === 'all') return allTasks
@@ -125,26 +125,26 @@ function StatsCards({ currentUser, allowedLogins }: StatsCardsProps) {
                 getModalTasks().map(task => (
                   <div
                     key={task.id}
-                    className={`stats-task-item${task.tecili ? ' tecili' : ''}${task.tamamlanib ? ' completed' : ''}`}
+                    className={`stats-task-item${task.isUrgent ? ' tecili' : ''}${task.isCompleted ? ' completed' : ''}`}
                   >
                     {/* TASK HEADER - Dashboard kimi */}
                     <div className="stats-task-row-main">
                       <div className="stats-task-checkbox">
-                        {task.tamamlanib
+                        {task.isCompleted
                           ? <FaCheckCircle className="stats-check-icon done" />
                           : <FaRegCircle className="stats-check-icon" />
                         }
                       </div>
 
                       <div className="stats-task-main">
-                        <span className={`stats-task-ad${task.tamamlanib ? ' done' : ''}`}>
-                          {task.tapsirigAdi}
+                        <span className={`stats-task-ad${task.isCompleted ? ' done' : ''}`}>
+                          {task.title}
                         </span>
-                        {task.secilmisShexsler.length > 0 && (
+                        {task.assignees.length > 0 && (
                           <div className="stats-icracilar">
-                            {task.secilmisShexsler.map(s => (
+                            {task.assignees.map(s => (
                               <span key={s.login} className={`stats-icraci-tag status-${s.status || 'gozlenir'}`}>
-                                {s.adSoyad}
+                                {s.fullName}
                               </span>
                             ))}
                           </div>
@@ -155,18 +155,18 @@ function StatsCards({ currentUser, allowedLogins }: StatsCardsProps) {
                         {task.deadline && (
                           <span className="stats-deadline">{task.deadline}</span>
                         )}
-                        {task.tamamlanmaTarixi && (
-                          <span className="stats-tamamlanma">{task.tamamlanmaTarixi}</span>
+                        {task.completedAt && (
+                          <span className="stats-tamamlanma">{task.completedAt}</span>
                         )}
-                        <span className={`stats-task-star${task.tecili ? ' aktiv' : ''}`}>
-                          {task.tecili ? '★' : '☆'}
+                        <span className={`stats-task-star${task.isUrgent ? ' aktiv' : ''}`}>
+                          {task.isUrgent ? '★' : '☆'}
                         </span>
                       </div>
                     </div>
 
                     {/* VERƏN */}
                     <div className="stats-task-veren">
-                      Verən: <strong>{task.veren}</strong>
+                      Verən: <strong>{task.creatorName}</strong>
                     </div>
                   </div>
                 ))
