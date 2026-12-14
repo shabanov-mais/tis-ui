@@ -217,6 +217,38 @@
   overflow-wrap: anywhere;
 }
 
+.notification-message {
+  display: flex;
+  align-items: baseline;
+}
+
+.notification-message-prefix {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.notification-task-link {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  color: #344a9b;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.notification-task-link:hover {
+  color: #202c6b;
+}
+
 .notification-item-content time {
   color: #7b8498;
   font-size: 10px;

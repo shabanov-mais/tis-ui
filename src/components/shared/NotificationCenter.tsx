@@ -17,6 +17,8 @@ interface NotificationItem {
   message: string;
   createdAt: string;
   isRead: boolean;
+  relatedEntityType?: string;
+  relatedEntityId?: string;
 }
 
 interface NotificationCenterProps {
@@ -176,6 +178,50 @@ function NotificationCenter({ className }: NotificationCenterProps) {
       : date.toLocaleString("az-AZ");
   };
 
+  const openRelatedTask = (notification: NotificationItem) => {
+    if (!notification.isRead) void toggleReadState(notification);
+    setIsOpen(false);
+    window.dispatchEvent(
+      new CustomEvent("tis:open-task", {
+        detail: {
+          taskId: notification.relatedEntityId,
+          entityType: notification.relatedEntityType,
+        },
+      }),
+    );
+  };
+
+  const renderMessage = (notification: NotificationItem) => {
+    const message = notification.message || "";
+    const separatorIndex = message.indexOf(": ");
+    const isTaskNotification =
+      (notification.relatedEntityType === "task" ||
+        notification.relatedEntityType === "subtask") &&
+      Boolean(notification.relatedEntityId) &&
+      separatorIndex > 0;
+
+    if (!isTaskNotification) {
+      return <p className="notification-message">{message}</p>;
+    }
+
+    const prefix = message.slice(0, separatorIndex + 2);
+    const taskTitle = message.slice(separatorIndex + 2);
+
+    return (
+      <p className="notification-message">
+        <span className="notification-message-prefix">{prefix}</span>
+        <button
+          type="button"
+          className="notification-task-link"
+          title={taskTitle}
+          onClick={() => openRelatedTask(notification)}
+        >
+          {taskTitle}
+        </button>
+      </p>
+    );
+  };
+
   return (
     <div className={`notification-center${className ? ` ${className}` : ""}`}>
       <button
@@ -266,7 +312,7 @@ function NotificationCenter({ className }: NotificationCenterProps) {
                 >
                   <div className="notification-item-content">
                     <strong>{notification.title}</strong>
-                    <p>{notification.message}</p>
+                    {renderMessage(notification)}
                     <time dateTime={notification.createdAt}>
                       {formatCreatedAt(notification.createdAt)}
                     </time>

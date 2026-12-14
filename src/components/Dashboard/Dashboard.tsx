@@ -23,6 +23,7 @@ import {
   FaLock,
   FaFileExcel,
   FaImage,
+  FaComment,
 } from "react-icons/fa";
 
 import Sidebar from "../Sidebar/Sidebar";
@@ -818,6 +819,41 @@ function Dashboard({
       setSidePanelTask(task);
     }
   };
+
+  const openTaskRef = useRef(openTask);
+  useEffect(() => {
+    openTaskRef.current = openTask;
+  });
+
+  // Bildirişdəki tapşırıq adına klikləyəndə müvafiq tapşırığı açır.
+  useEffect(() => {
+    const handler = async (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ taskId?: string; entityType?: string }>
+      ).detail;
+      const relatedId = detail?.taskId;
+      if (!relatedId) return;
+
+      const found =
+        myTasks.find((task) => task.id === relatedId) ??
+        myTasks.find((task) =>
+          task.subTasks?.some((sub) => sub.id === relatedId),
+        );
+      if (found) {
+        openTaskRef.current(found);
+        return;
+      }
+
+      if (detail?.entityType === "task") {
+        try {
+          openTaskRef.current(await tasksAPI.getById(relatedId));
+        } catch { /* tapşırıq yüklənmədi */ }
+      }
+    };
+
+    window.addEventListener("tis:open-task", handler);
+    return () => window.removeEventListener("tis:open-task", handler);
+  }, [myTasks]);
 
   /*
    * Bütün task update-ləri üçün mərkəzi funksiya.
@@ -1636,6 +1672,10 @@ function Dashboard({
       task.subTasks ||
       [];
 
+    const hasUnreadMessages =
+      Array.isArray(task.unreadByLogins) &&
+      task.unreadByLogins.includes(currentUser.login);
+
     if (
       part ===
       "sub"
@@ -1888,6 +1928,19 @@ function Dashboard({
             </span>
           )}
         </div>
+
+        <span
+          className={`task-chat-icon${hasUnreadMessages ? " unread" : ""}`}
+          title={hasUnreadMessages ? "Yeni mesaj" : "Mesajlar"}
+          aria-label={hasUnreadMessages ? "Yeni mesaj" : "Mesajlar"}
+          onClick={(e) => {
+            e.stopPropagation();
+            openTask(task);
+          }}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          <FaComment />
+        </span>
 
         <span className="task-deadline-slot">
           {task.deadline && (
@@ -2397,20 +2450,6 @@ function Dashboard({
                           </div>
 
                           <div className="task-header-right">
-                            {(
-                              task.unreadByLogins ||
-                              []
-                            ).includes(
-                              currentUser.login,
-                            ) && (
-                              <span
-                                className="task-yeni-mesaj-badge"
-                                title="Yeni mesaj"
-                              >
-                                Yeni mesaj
-                              </span>
-                            )}
-
                             {renderTaskMeta(
                               task,
                               "right",
