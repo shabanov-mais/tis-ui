@@ -428,6 +428,12 @@ export const usersAPI = {
   delete: async (id: string) => request(`/users/${id}`, { method: "DELETE" }),
 };
 
+export const favoritesAPI = {
+  getMine: async (): Promise<string[]> => request("/favorites"),
+  add: async (userId: string) => request(`/favorites/${userId}`, { method: "POST" }),
+  remove: async (userId: string) => request(`/favorites/${userId}`, { method: "DELETE" }),
+};
+
 export interface UserRankOption {
   id: number;
   name: string;
@@ -445,6 +451,7 @@ export const tasksAPI = {
     const data = await request("/tasks/scope");
     return (data || []).map(mapTaskDto);
   },
+  getById: async (id: string) => mapTaskDto(await request(`/tasks/${id}`)),
   create: async (task: any) => {
     const dto = {
       Title: task.title,

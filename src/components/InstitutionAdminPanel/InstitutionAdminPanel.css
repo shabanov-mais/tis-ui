@@ -428,6 +428,11 @@
   color: var(--text-primary);
 }
 
+.map-btn-icon.favorited {
+  color: #eab308;
+  border-color: #eab308;
+}
+
 /* DASHBOARD KEÇİD */
 .map-dashboard-btn {
   margin: 12px 0;

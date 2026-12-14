@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import {
   canDelegateTaskTo,
   usersAPI,
+  favoritesAPI,
+  normalizeUserRole,
   mapUserDto,
   departmentsAPI,
   mapDepartmentDto,
@@ -24,6 +26,7 @@ import {
   FaCheck,
   FaReply,
   FaArrowRight,
+  FaStar,
 } from "react-icons/fa";
 import type {
   NewTask,
@@ -209,6 +212,12 @@ function TaskSidePanel({
     useState<Record<string, string[]>>({});
 
   const [allUsers, setAllUsers] =
+    useState<User[]>([]);
+
+  const [favoriteIds, setFavoriteIds] =
+    useState<string[]>([]);
+
+  const [candidateUsers, setCandidateUsers] =
     useState<User[]>([]);
 
   const [departments, setDepartments] =
@@ -579,6 +588,7 @@ function TaskSidePanel({
         const users: User[] =
           (data || [])
             .map(mapUserDto);
+        setCandidateUsers(users);
         const assigner = users.find((u) =>
           (currentUser.id && u.id === currentUser.id) || u.login === currentUser.login,
         ) || currentUser;
@@ -596,9 +606,15 @@ function TaskSidePanel({
         setAllUsers(
           filtered,
         );
+
+        favoritesAPI
+          .getMine()
+          .then((ids) => setFavoriteIds((ids || []).map(String)))
+          .catch(() => setFavoriteIds([]));
       })
       .catch((error) => {
         setAllUsers([]);
+        setCandidateUsers([]);
         setDelegationError(
           error instanceof Error
             ? error.message
@@ -610,40 +626,63 @@ function TaskSidePanel({
     currentUser,
   ]);
 
-  const filteredUsers =
-    allUsers.filter(
-      (u) => {
-        if (
-          u.login ===
-          task.creatorLogin
-        ) {
-          return false;
-        }
+  // Default görünürlük: Admin üçün yalnız bölmə rəhbərləri, SuperAdmin üçün
+  // yalnız müəssisə rəhbərləri; digər rollarda delegasiya edilə bilən hamı
+  // (şöbə rəisinin öz bölməsi və s.) birbaşa altındakı sayılır. Axtarışda
+  // isə delegasiya hüququ olan bütün hovuzda axtarılır. Tapşırığın mövcud
+  // icraçısı (favorit olmasa belə) hovuzda olmasa da həm default siyahıda,
+  // həm axtarışda görünür.
+  // Favoritlər defaultda üstə göstərilir.
+  const viewerRole = normalizeUserRole(currentUser.role);
+  const isDirectForViewer = (user: User) => {
+    if (viewerRole === "Admin") return normalizeUserRole(user.role) === "DepartmentAdmin";
+    if (viewerRole === "SuperAdmin") return normalizeUserRole(user.role) === "Admin";
+    return true;
+  };
+  const isFavoriteUser = (user: User) => Boolean(user.id && favoriteIds.includes(user.id));
 
-        if (
-          isDelegationMode &&
-          (!u.id || people.some((person) => person.login === u.login))
-        ) {
-          return false;
-        }
+  const filteredUsers = (() => {
+    const assigneeUsers: User[] = [];
+    for (const person of people) {
+      if (!person.login || allUsers.some((u) => u.login === person.login)) continue;
+      const found = candidateUsers.find((u) => u.login === person.login);
+      if (found) assigneeUsers.push(found);
+      else assigneeUsers.push({
+        id: person.id,
+        login: person.login,
+        password: "",
+        role: "",
+        fullName: person.fullName,
+      });
+    }
+    const pool = [...allUsers, ...assigneeUsers];
 
-        if (
-          !userSearch.trim()
-        ) {
-          return true;
-        }
+    const filtered = pool.filter((u) => {
+      if (u.login === task.creatorLogin) return false;
 
+      if (
+        isDelegationMode &&
+        (!u.id || people.some((person) => person.login === u.login))
+      ) {
+        return false;
+      }
+
+      if (userSearch.trim()) {
         return u.fullName
-          .toLocaleLowerCase(
-            "az-AZ",
-          )
-          .includes(
-            userSearch.toLocaleLowerCase(
-              "az-AZ",
-            ),
-          );
-      },
-    );
+          .toLocaleLowerCase("az-AZ")
+          .includes(userSearch.toLocaleLowerCase("az-AZ"));
+      }
+
+      return isDirectForViewer(u) || isFavoriteUser(u) || people.some((person) => person.login === u.login);
+    });
+
+    if (userSearch.trim()) return filtered;
+
+    return [
+      ...filtered.filter(isFavoriteUser),
+      ...filtered.filter((u) => !isFavoriteUser(u)),
+    ];
+  })();
 
   /* =========================================================
      TASK ADI
@@ -735,6 +774,19 @@ function TaskSidePanel({
   /* =========================================================
      İCRAÇI ƏLAVƏ / SİL
      ========================================================= */
+
+  const toggleFavorite = async (user: User) => {
+    if (!user.id) return;
+    const userId = user.id;
+    const isFavorite = favoriteIds.includes(userId);
+    setFavoriteIds((prev) => isFavorite ? prev.filter((id) => id !== userId) : [...prev, userId]);
+    try {
+      if (isFavorite) await favoritesAPI.remove(userId);
+      else await favoritesAPI.add(userId);
+    } catch {
+      setFavoriteIds((prev) => isFavorite ? [...prev, userId] : prev.filter((id) => id !== userId));
+    }
+  };
 
   const toggleAssignee =
     (user: User) => {
@@ -887,6 +939,16 @@ function TaskSidePanel({
                       {departmentName ? ` • ${departmentName}` : ""}
                     </span>
                   </div>
+                  {normalizeUserRole(user.role) !== "DepartmentAdmin" && (
+                    <button
+                      type="button"
+                      className={`tsp-user-fav-btn${user.id && favoriteIds.includes(user.id) ? " active" : ""}`}
+                      title={user.id && favoriteIds.includes(user.id) ? "Favoritlərdən çıxar" : "Favoritlərə əlavə et"}
+                      onClick={(e) => { e.stopPropagation(); void toggleFavorite(user); }}
+                    >
+                      <FaStar />
+                    </button>
+                  )}
                   <div
                     className={`tsp-user-card-sm-check${
                       isSelected ? " active" : ""
@@ -3761,6 +3823,17 @@ function TaskSidePanel({
 
                               </div>
 
+                              {normalizeUserRole(u.role) !== "DepartmentAdmin" && (
+                                <button
+                                  type="button"
+                                  className={`tsp-user-fav-btn${u.id && favoriteIds.includes(u.id) ? " active" : ""}`}
+                                  title={u.id && favoriteIds.includes(u.id) ? "Favoritlərdən çıxar" : "Favoritlərə əlavə et"}
+                                  onClick={(e) => { e.stopPropagation(); void toggleFavorite(u); }}
+                                >
+                                  <FaStar />
+                                </button>
+                              )}
+
                               <div
                                 className={`tsp-user-card-sm-check${
                                   isSelected
@@ -4857,6 +4930,17 @@ function TaskSidePanel({
                               </span>
 
                             </div>
+
+                            {normalizeUserRole(u.role) !== "DepartmentAdmin" && (
+                              <button
+                                type="button"
+                                className={`tsp-user-fav-btn${u.id && favoriteIds.includes(u.id) ? " active" : ""}`}
+                                title={u.id && favoriteIds.includes(u.id) ? "Favoritlərdən çıxar" : "Favoritlərə əlavə et"}
+                                onClick={(e) => { e.stopPropagation(); void toggleFavorite(u); }}
+                              >
+                                <FaStar />
+                              </button>
+                            )}
 
                             <div
                               className={`tsp-user-card-sm-check${

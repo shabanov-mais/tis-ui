@@ -795,6 +795,23 @@ a.tsp-file-name:hover { text-decoration: underline; }
 }
 .tsp-user-card-sm-check { flex-shrink: 0; font-size: 17px; color: var(--tsp-muted); transition: color 0.15s; }
 .tsp-user-card-sm-check.active { color: var(--tsp-accent); }
+.tsp-user-fav-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--tsp-muted);
+  font-size: 13px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.tsp-user-fav-btn:hover { color: #eab308; }
+.tsp-user-fav-btn.active { color: #eab308; }
 
 /* ---------- MESAJLAR (chat) ---------- */
 .tsp-col-messages {

@@ -12,12 +12,14 @@ import {
   FaChartBar,
   FaBullhorn,
   FaPencilAlt,
+  FaStar,
 } from "react-icons/fa";
 import type { Company, Department, User } from "../../services/dataService";
 import {
   institutionsAPI,
   departmentsAPI,
   usersAPI,
+  favoritesAPI,
   authAPI,
   mapInstitutionDto,
   mapDepartmentDto,
@@ -60,6 +62,8 @@ function InstitutionAdminPanel({ currentUser, onLogout, onGoToDashboard }: Props
   const [company, setCompany] = useState<Company | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [userSearch, setUserSearch] = useState("");
 
   const [newDepartmentName, setNewDepartmentName] = useState("");
   const [newDepartmentAdminLogin, setNewDepartmentAdminLogin] = useState("");
@@ -111,6 +115,13 @@ function InstitutionAdminPanel({ currentUser, onLogout, onGoToDashboard }: Props
       setUsers((uData || []).map(mapUserDto) as User[]);
     } catch {
       setUsers([]);
+    }
+
+    try {
+      const fData = await favoritesAPI.getMine();
+      setFavoriteIds((fData || []).map(String));
+    } catch {
+      setFavoriteIds([]);
     }
 
     if (companyId) {
@@ -251,6 +262,48 @@ function InstitutionAdminPanel({ currentUser, onLogout, onGoToDashboard }: Props
     } catch (err: any) { setError(err.message || "Xəta baş verdi"); }
   };
 
+  const toggleFavorite = async (user: User) => {
+    if (!user.id) return;
+    const userId = user.id;
+    const isFavorite = favoriteIds.includes(userId);
+    setFavoriteIds((prev) => isFavorite ? prev.filter((id) => id !== userId) : [...prev, userId]);
+    try {
+      if (isFavorite) await favoritesAPI.remove(userId);
+      else await favoritesAPI.add(userId);
+    } catch {
+      setFavoriteIds((prev) => isFavorite ? [...prev, userId] : prev.filter((id) => id !== userId));
+    }
+  };
+
+  // Müəssisə rəhbəri default olaraq yalnız bölmə rəhbərlərini görür.
+  // Axtarışda öz müəssisəsinin bütün işçiləri tapılır; favoritlər siyahıda qalır.
+  const institutionUsers = users.filter(
+    (u) => u.login !== currentUser.login &&
+      (!currentUser.companyId || u.companyId === currentUser.companyId),
+  );
+  const searchQuery = userSearch.trim().toLocaleLowerCase("az-AZ");
+  const favoriteUsers = institutionUsers.filter(
+    (u) => u.id && favoriteIds.includes(u.id) && u.role !== "DepartmentAdmin",
+  );
+  const visibleGroups: { title: string; items: User[] }[] = searchQuery
+    ? [{
+        title: "Axtarış nəticəsi",
+        items: institutionUsers.filter(
+          (u) =>
+            u.fullName.toLocaleLowerCase("az-AZ").includes(searchQuery) ||
+            u.login.toLocaleLowerCase("az-AZ").includes(searchQuery),
+        ),
+      }]
+    : [
+        ...(favoriteUsers.length > 0 ? [{ title: "★ Favoritlər", items: favoriteUsers }] : []),
+        ...departments.flatMap((b) => {
+          const heads = institutionUsers.filter(
+            (u) => u.departmentId === b.id && u.role === "DepartmentAdmin",
+          );
+          return heads.length > 0 ? [{ title: b.name, items: heads }] : [];
+        }),
+      ];
+
   if (!company) {
     return (
       <div className="map-container">
@@ -390,15 +443,16 @@ function InstitutionAdminPanel({ currentUser, onLogout, onGoToDashboard }: Props
               <button className="map-btn-primary" onClick={handleAddUser}><FaPlus /> İstifadəçi yarat</button>
             </div>
 
+            <div className="map-form-group" style={{ marginBottom: 12 }}>
+              <input type="text" placeholder="Ad Soyad axtar..." value={userSearch} onChange={(e) => setUserSearch(e.target.value)} />
+            </div>
+
             <div className="map-list">
-              {users.filter((u) => u.role !== "Admin").length === 0 ? <p className="map-bos">Hələ istifadəçi yoxdur</p> : (
-                departments.map((b) => {
-                  const departmentUsers = users.filter((u) => u.departmentId === b.id);
-                  if (departmentUsers.length === 0) return null;
-                  return (
-                    <div key={b.id} className="map-group">
-                      <p className="map-group-title">{b.name}</p>
-                      {departmentUsers.map((u) => (
+              {visibleGroups.length === 0 ? <p className="map-bos">Hələ istifadəçi yoxdur</p> : (
+                visibleGroups.map((g) => (
+                    <div key={g.title} className="map-group">
+                      <p className="map-group-title">{g.title}</p>
+                      {g.items.map((u) => (
                         <div key={u.login} className="map-list-item">
                           <div className="map-list-item-info">
                             <span className="map-list-item-ad">
@@ -460,14 +514,16 @@ function InstitutionAdminPanel({ currentUser, onLogout, onGoToDashboard }: Props
                           </div>
 
                           <div className="map-item-actions">
+                            {u.role !== "DepartmentAdmin" && (
+                              <button className={`map-btn-icon${u.id && favoriteIds.includes(u.id) ? " favorited" : ""}`} onClick={() => toggleFavorite(u)} title={u.id && favoriteIds.includes(u.id) ? "Favoritlərdən çıxar" : "Favoritlərə əlavə et"}><FaStar /></button>
+                            )}
                             <button className="map-btn-icon" onClick={() => { setEditingUserLogin(u.login); setEditFullName(u.fullName); setEditFatherName(u.fatherName || ""); setEditRank(u.rank || ""); setEditPosition(u.position || ""); setPasswordEditingLogin(null); }} title="Redaktə et"><FaPencilAlt /></button>
                             <button className="map-btn-delete" onClick={() => handleDeleteUser(u.login)}><FaTrash /></button>
                           </div>
                         </div>
                       ))}
                     </div>
-                  );
-                })
+                ))
               )}
             </div>
           </div>
