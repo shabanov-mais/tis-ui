@@ -1,10 +1,9 @@
 import { useState } from "react";
 import {
-  FaEnvelope,
+  FaUser,
   FaLock,
   FaEye,
   FaEyeSlash,
-  FaUserPlus,
 } from "react-icons/fa";
 import { authAPI, setToken, mapUserDto, getRoleDisplayName } from "../../services/api";
 import { addLog } from "../shared/logHelper";
@@ -25,7 +24,7 @@ function Login({ onLogin }: LoginProps) {
 
   const handleLogin = async () => {
     if (!login.trim() || !password.trim()) {
-      setError("Login və parolu daxil edin");
+      setError("İstifadəçi adı və şifrəni daxil edin");
       return;
     }
 
@@ -52,7 +51,7 @@ function Login({ onLogin }: LoginProps) {
 
       onLogin(user);
     } catch (err: any) {
-      setError(err.message || "Login və ya parol yanlışdır");
+      setError(err.message || "İstifadəçi adı və ya şifrə yanlışdır");
     } finally {
       setLoading(false);
     }
@@ -80,37 +79,7 @@ function Login({ onLogin }: LoginProps) {
       <div className="login-card">
 
         {/* ===================================================
-            SOL TƏRƏF — VİZUAL
-            =================================================== */}
-        <div className="login-visual">
-
-          {/* =================================================
-              LOGO — SOL PANELİN TAM MƏRKƏZİ
-              ================================================= */}
-          <div className="login-logo-center">
-            <img
-  src="/defense.png"
-  alt="TİS Logo"
-  className="login-logo"
-/>
-          </div>
-
-          {/* =================================================
-              SOL AŞAĞI ŞÜAR
-              ================================================= */}
-          {/* <div className="login-visual-content">
-            <h2>
-              Plan better.
-              <br />
-              Work smarter.
-              <br />
-              Get more done.
-            </h2>
-          </div> */}
-        </div>
-
-        {/* ===================================================
-            SAĞ TƏRƏF — LOGIN FORM
+            LOGIN FORM
             =================================================== */}
         <div className="login-form-side">
 
@@ -121,9 +90,7 @@ function Login({ onLogin }: LoginProps) {
                 ================================================= */}
             <div className="login-header">
 
-              <div className="login-icon-box">
-                <FaUserPlus />
-              </div>
+              <div className="login-brand">TİS</div>
 
               <h1>Hesabınıza daxil olun</h1>
 
@@ -138,14 +105,14 @@ function Login({ onLogin }: LoginProps) {
                 ================================================= */}
             <div className="login-form">
 
-              {/* LOGIN / EMAIL */}
+              {/* USERNAME */}
               <div className="input-group">
 
-                <label>Login / E-poçt</label>
+                <label>İstifadəçi adı</label>
 
                 <div className="input-wrapper">
 
-                  <FaEnvelope className="input-icon" />
+                  <FaUser className="input-icon" />
 
                   <input
                     type="text"
@@ -155,7 +122,7 @@ function Login({ onLogin }: LoginProps) {
                       setError("");
                     }}
                     onKeyDown={handleKeyDown}
-                    placeholder="Login daxil edin"
+                    placeholder="İstifadəçi adı daxil edin"
                     autoComplete="username"
                   />
 
@@ -165,7 +132,7 @@ function Login({ onLogin }: LoginProps) {
               {/* PASSWORD */}
               <div className="input-group">
 
-                <label>Parol</label>
+                <label>Şifrə</label>
 
                 <div className="input-wrapper">
 
