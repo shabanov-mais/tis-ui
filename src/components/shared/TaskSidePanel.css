@@ -868,6 +868,13 @@ a.tsp-file-name:hover { text-decoration: underline; }
   border: 1px solid var(--tsp-border);
   border-bottom-left-radius: 5px;
 }
+.tsp-msg.forwarded {
+  background: #fdecec;
+  border: 1px solid rgba(229, 37, 42, 0.4);
+}
+.dark-mode .tsp-msg.forwarded {
+  background: rgba(229, 37, 42, 0.18);
+}
 
 .tsp-msg-ad { font-size: 11px; font-weight: 700; color: var(--tsp-accent); }
 .tsp-msg.mine .tsp-msg-ad { display: none; }
@@ -904,6 +911,10 @@ a.tsp-file-name:hover { text-decoration: underline; }
 .tsp-msg-metn-row { display: flex; align-items: flex-start; gap: 6px; }
 .tsp-msg-metn { flex: 1; font-size: 13px; line-height: 1.45; color: var(--tsp-text); word-wrap: break-word; }
 .tsp-msg.mine .tsp-msg-metn { color: #ffffff; }
+.tsp-msg.forwarded .tsp-msg-metn { color: #e5252a; font-weight: 700; }
+.tsp-msg.forwarded .tsp-msg-ad { color: #e5252a; }
+.dark-mode .tsp-msg.forwarded .tsp-msg-metn,
+.dark-mode .tsp-msg.forwarded .tsp-msg-ad { color: #ff7a7a; }
 .tsp-msg-deleted { color: var(--tsp-muted); font-size: 12px; font-style: italic; }
 .tsp-msg.mine .tsp-msg-deleted { color: rgba(255, 255, 255, 0.75); }
 .tsp-msg-redakte { font-size: 10px; font-style: italic; color: var(--tsp-muted); }

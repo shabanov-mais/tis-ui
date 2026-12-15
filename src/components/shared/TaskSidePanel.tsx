@@ -2340,7 +2340,7 @@ function TaskSidePanel({
                     currentUser.login
                       ? " mine"
                       : " other"
-                  }`}
+                  }${m.text?.startsWith("🔁") ? " forwarded" : ""}`}
                 >
                   <span className="tsp-msg-ad">
                     {m.authorName}
@@ -2458,7 +2458,7 @@ function TaskSidePanel({
                     currentUser.login
                       ? " mine"
                       : " other"
-                  }`}
+                  }${m.text?.startsWith("🔁") ? " forwarded" : ""}`}
                 >
 
                   <span className="tsp-msg-ad">

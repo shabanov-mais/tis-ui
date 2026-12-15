@@ -194,6 +194,7 @@ function NotificationCenter({ className }: NotificationCenterProps) {
   const renderMessage = (notification: NotificationItem) => {
     const message = notification.message || "";
     const separatorIndex = message.indexOf(": ");
+    const isForwarded = message.startsWith("Sizə tapşırıq yönləndirildi");
     const isTaskNotification =
       (notification.relatedEntityType === "task" ||
         notification.relatedEntityType === "subtask") &&
@@ -201,14 +202,14 @@ function NotificationCenter({ className }: NotificationCenterProps) {
       separatorIndex > 0;
 
     if (!isTaskNotification) {
-      return <p className="notification-message">{message}</p>;
+      return <p className={`notification-message${isForwarded ? " forwarded" : ""}`}>{message}</p>;
     }
 
     const prefix = message.slice(0, separatorIndex + 2);
     const taskTitle = message.slice(separatorIndex + 2);
 
     return (
-      <p className="notification-message">
+      <p className={`notification-message${isForwarded ? " forwarded" : ""}`}>
         <span className="notification-message-prefix">{prefix}</span>
         <button
           type="button"
