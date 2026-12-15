@@ -51,6 +51,14 @@ function AppDialogHost() {
         </div>
         <p id="app-dialog-message">{dialog.message}</p>
         <div className="app-dialog-actions">
+          <button
+            type="button"
+            className="app-dialog-button primary"
+            autoFocus
+            onClick={() => settleDialog(true)}
+          >
+            {isConfirm ? "Təsdiqlə" : "Bağla"}
+          </button>
           {isConfirm && (
             <button
               type="button"
@@ -60,14 +68,6 @@ function AppDialogHost() {
               Ləğv et
             </button>
           )}
-          <button
-            type="button"
-            className="app-dialog-button primary"
-            autoFocus
-            onClick={() => settleDialog(true)}
-          >
-            {isConfirm ? "Təsdiqlə" : "Bağla"}
-          </button>
         </div>
       </section>
     </div>

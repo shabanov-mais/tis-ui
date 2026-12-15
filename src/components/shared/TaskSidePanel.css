@@ -1179,6 +1179,12 @@ a.tsp-file-name:hover { text-decoration: underline; }
   opacity: 0.4;
   cursor: default;
 }
+.tsp-icra-header-btn.revert {
+  color: #e5252a;
+  background: rgba(229, 37, 42, 0.08);
+  border-color: rgba(229, 37, 42, 0.35);
+}
+.tsp-icra-header-btn.revert:hover { background: rgba(229, 37, 42, 0.16); transform: translateY(-1px); }
 
 /* ---------- İCRA MODAL ---------- */
 .tsp-icra-modal-overlay {

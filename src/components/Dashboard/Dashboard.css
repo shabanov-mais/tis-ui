@@ -27,8 +27,11 @@ button { -webkit-tap-highlight-color: transparent; }
   --add-strip-padding-x: 42px;
   --add-strip-padding-top: 44px;
   --task-radius: 7px;
+}
 
-  /* Köhnə CSS dəyişənləri (notes/ayarlar/panel üçün) */
+.dashboard {
+  /* Köhnə CSS dəyişənləri (notes/ayarlar/panel üçün) — yalnız dashboard daxilində,
+     :root-da yox; əks halda index.css-in [data-theme] dəyərlərini üstələyər (login). */
   --bg-primary: #ffffff;
   --bg-secondary: #f7f8fa;
   --bg-tertiary: #eef0f3;
@@ -1960,7 +1963,7 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* ÇIXIŞ TƏSDİQ MODALI */
 .logout-modal-overlay {
-  position: fixed; inset: 0; z-index: 4000;
+  position: fixed; inset: 0; z-index: 10001;
   display: flex; align-items: center; justify-content: center;
   background: rgba(15, 20, 40, 0.45);
   backdrop-filter: blur(6px);
@@ -3550,6 +3553,19 @@ body.dark-mode .global-hamburger-btn:hover {
   .task-chat-icon.unread {
     animation: none;
   }
+}
+
+/* İdarəetmə bölmələri — Dashboard-un əsas hissəsində (sidebar qalır) */
+.dashboard-admin-content {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+}
+
+.dashboard-admin-content > * {
+  flex: 1;
+  min-width: 0;
 }
 
 /* Ulduz — sabit en, sağ divara söykənir */

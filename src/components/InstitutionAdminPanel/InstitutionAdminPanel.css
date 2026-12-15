@@ -6,6 +6,15 @@
   transition: background 0.3s;
 }
 
+.map-container.embedded {
+  height: 100%;
+  min-height: 0;
+}
+
+.map-container.embedded .map-sidebar {
+  display: none;
+}
+
 .map-sidebar {
   width: 220px;
   flex-shrink: 0;

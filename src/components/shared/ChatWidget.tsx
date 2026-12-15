@@ -68,6 +68,88 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Widget (FAB / minimized bar) sürüklənə bilər; vəziyyət yadda saxlanılmır —
+  // refresh-də default (sağ aşağı) vəziyyətə qayıdır.
+  const [widgetPos, setWidgetPos] = useState<{ x: number; y: number } | null>(null);
+  const dragStateRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    width: number;
+    height: number;
+    lastX: number;
+    lastY: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+  const [isDraggingWidget, setIsDraggingWidget] = useState(false);
+
+  const clampWidgetPos = (x: number, y: number, width: number, height: number) => ({
+    x: Math.min(Math.max(0, x), Math.max(0, window.innerWidth - width)),
+    y: Math.min(Math.max(0, y), Math.max(0, window.innerHeight - height)),
+  });
+
+  const handleWidgetDragStart = (e: React.PointerEvent<HTMLElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    dragStateRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: rect.left,
+      origY: rect.top,
+      width: rect.width,
+      height: rect.height,
+      lastX: rect.left,
+      lastY: rect.top,
+      moved: false,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handleWidgetDragMove = (e: React.PointerEvent<HTMLElement>) => {
+    const drag = dragStateRef.current;
+    if (!drag) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+    drag.moved = true;
+    setIsDraggingWidget(true);
+    const next = clampWidgetPos(drag.origX + dx, drag.origY + dy, drag.width, drag.height);
+    drag.lastX = next.x;
+    drag.lastY = next.y;
+    setWidgetPos(next);
+  };
+
+  const handleWidgetDragEnd = () => {
+    const drag = dragStateRef.current;
+    dragStateRef.current = null;
+    setIsDraggingWidget(false);
+    if (drag?.moved) {
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
+    }
+  };
+
+  const consumeWidgetClick = () => {
+    if (!suppressClickRef.current) return false;
+    suppressClickRef.current = false;
+    return true;
+  };
+
+  useEffect(() => {
+    const onResize = () => {
+      setWidgetPos((prev) => {
+        if (!prev) return prev;
+        const clamped = clampWidgetPos(prev.x, prev.y, 140, 56);
+        return clamped.x === prev.x && clamped.y === prev.y ? prev : clamped;
+      });
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   const msgInputRef = useRef<HTMLInputElement>(null);
 
   // Heartbeat + online users
@@ -278,8 +360,19 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
     if (hidden) return null;
     return (
       <div
-        className="chat-fab"
-        onClick={() => setView("list")}
+        className={`chat-fab${isDraggingWidget ? " dragging" : ""}`}
+        style={
+          widgetPos
+            ? { left: widgetPos.x, top: widgetPos.y, right: "auto", bottom: "auto" }
+            : undefined
+        }
+        onPointerDown={handleWidgetDragStart}
+        onPointerMove={handleWidgetDragMove}
+        onPointerUp={handleWidgetDragEnd}
+        onPointerCancel={handleWidgetDragEnd}
+        onClick={() => {
+          if (!consumeWidgetClick()) setView("list");
+        }}
       >
         <FaComments />
         {unreadTotal > 0 && <span className="chat-fab-badge">{unreadTotal}</span>}
@@ -289,7 +382,21 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
 
   if (size === "minimized") {
     return (
-      <div className="chat-minimized" onClick={() => setSize("normal")}>
+      <div
+        className={`chat-minimized${isDraggingWidget ? " dragging" : ""}`}
+        style={
+          widgetPos
+            ? { left: widgetPos.x, top: widgetPos.y, right: "auto", bottom: "auto" }
+            : undefined
+        }
+        onPointerDown={handleWidgetDragStart}
+        onPointerMove={handleWidgetDragMove}
+        onPointerUp={handleWidgetDragEnd}
+        onPointerCancel={handleWidgetDragEnd}
+        onClick={() => {
+          if (!consumeWidgetClick()) setSize("normal");
+        }}
+      >
         <FaComments style={{ marginRight: 8 }} />
         <span>Chat</span>
         {unreadTotal > 0 && <span className="chat-min-badge">{unreadTotal}</span>}
@@ -297,6 +404,7 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
           className="chat-min-close"
           onClick={(e) => {
             e.stopPropagation();
+            if (consumeWidgetClick()) return;
             setView("closed");
             setSize("normal");
           }}

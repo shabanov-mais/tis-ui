@@ -364,9 +364,19 @@ function TaskSidePanel({
     ["NotSubmitted", "Returned", "Approved"].includes(
       task.completionApprovalStatus || "NotSubmitted",
     );
+  // Tapşırığı icraya götürmədən ("gozlenir") tamamlamaq olmaz;
+  // rəhbər tərəfindən qaytarılmış (Returned) tamamlanma yenidən göndərilə bilər.
   const canMarkTaskComplete =
     !task.isCompleted &&
-    (myStatus !== "tamamlandi" || canSubmitTaskCompletion);
+    (myStatus === "icrada" ||
+      (myStatus === "tamamlandi" && canSubmitTaskCompletion));
+  const canRevertExecution =
+    myStatus === "icrada" &&
+    (task.completionApprovalStatus || "NotSubmitted") === "NotSubmitted";
+  const canWithdrawCompletion =
+    myStatus === "tamamlandi" &&
+    task.completionApprovalStatus === "AwaitingApproval" &&
+    (!task.completionSubmittedById || task.completionSubmittedById === currentUser.id);
 
   /* =========================================================
      ALT TAPŞIRIQ MƏNƏ AİDDİRMİ?
@@ -1210,6 +1220,60 @@ function TaskSidePanel({
       );
     };
 
+  const handleRevertExecution = async () => {
+    if (!canRevertExecution) return;
+    if (!(await appConfirm("İcraya götürməni geri götürmək istəyirsiniz? Tapşırıq yenidən gözləyir vəziyyətinə düşəcək."))) return;
+
+    const updatedAssignees: AssigneeStatus[] = people.map((s) =>
+      s.login === currentUser.login ? { ...s, status: "gozlenir" as const } : s,
+    );
+    const revertMsg: TaskComment = {
+      id: Date.now().toString(),
+      authorLogin: currentUser.login,
+      authorName: currentUser.fullName,
+      text: `↩️ ${currentUser.fullName} icraya götürməni geri götürdü`,
+      createdAt: new Date().toLocaleString("az-AZ"),
+    };
+
+    onUpdateTask({
+      ...task,
+      assignees: updatedAssignees,
+      currentAssignees: task.currentAssignees?.filter((a) => a.login !== currentUser.login),
+      comments: [...(task.comments || []), revertMsg],
+    });
+
+    try {
+      await tasksAPI.updateStatus(task.id, 0);
+      tasksAPI.addComment(task.id, revertMsg.text).catch(() => {});
+    } catch (error) {
+      void appAlert(error instanceof Error ? error.message : "Status geri götürülmədi.");
+      try {
+        onUpdateTask(await tasksAPI.getById(task.id));
+      } catch { /* ignore */ }
+    }
+  };
+
+  const handleWithdrawCompletion = async () => {
+    if (!canWithdrawCompletion) return;
+    if (!(await appConfirm("Tamamlamanı geri götürmək istəyirsiniz? Tapşırıq yenidən icrada olacaq və rəhbərin təsdiqinə göndərilməyəcək."))) return;
+
+    const revertMsg: TaskComment = {
+      id: Date.now().toString(),
+      authorLogin: currentUser.login,
+      authorName: currentUser.fullName,
+      text: `↩️ ${currentUser.fullName} tamamlamanı geri götürdü`,
+      createdAt: new Date().toLocaleString("az-AZ"),
+    };
+
+    try {
+      const updated = await tasksAPI.withdrawCompletion(task.id);
+      onUpdateTask({ ...updated, comments: [...(updated.comments || []), revertMsg] });
+      tasksAPI.addComment(task.id, revertMsg.text).catch(() => {});
+    } catch (error) {
+      void appAlert(error instanceof Error ? error.message : "Tamamlanma geri götürülmədi.");
+    }
+  };
+
   /* =========================================================
      FAYL ƏLAVƏ
      ========================================================= */
@@ -1804,8 +1868,8 @@ function TaskSidePanel({
         {canSend && <button type="button" className="tsp-sub-round-action approve" title="T\u0259sdiq\u0259 g\u00f6nd\u0259r" aria-label="T\u0259sdiq\u0259 g\u00f6nd\u0259r" onClick={() => toggleSubTask(sub.id)}><FaCheck /></button>}
         {canWithdraw && <button type="button" className="tsp-sub-round-action reject" title="T\u0259sdiqi geri g\u00f6t\u00fcr" aria-label="T\u0259sdiqi geri g\u00f6t\u00fcr" onClick={() => handleWithdrawSubTaskSubmission(sub.id)}><FaTimes /></button>}
         {canReview && <>
-          <button type="button" className="tsp-sub-round-action reject" title="D\u00fcz\u0259li\u015f\u0259 qaytar" aria-label="D\u00fcz\u0259li\u015f\u0259 qaytar" onClick={() => handleReviewSubTask(sub.id, false)}><FaTimes /></button>
           <button type="button" className="tsp-sub-round-action approve" title="T\u0259sdiql\u0259" aria-label="T\u0259sdiql\u0259" onClick={() => handleReviewSubTask(sub.id, true)}><FaCheck /></button>
+          <button type="button" className="tsp-sub-round-action reject" title="D\u00fcz\u0259li\u015f\u0259 qaytar" aria-label="D\u00fcz\u0259li\u015f\u0259 qaytar" onClick={() => handleReviewSubTask(sub.id, false)}><FaTimes /></button>
         </>}
       </div>
     );
@@ -2359,7 +2423,7 @@ function TaskSidePanel({
 
                   {m.isDeleted ? (
                     <span className="tsp-msg-deleted">
-                      Bu commentText isDeleted
+                      Bu şərh silinib
                     </span>
                   ) : m.file ? (
                     <a
@@ -2478,7 +2542,7 @@ function TaskSidePanel({
 
                   {m.isDeleted ? (
                     <span className="tsp-msg-deleted">
-                      Bu commentText isDeleted
+                      Bu şərh silinib
                     </span>
                   ) : m.file ? (
                     <a
@@ -2841,21 +2905,6 @@ function TaskSidePanel({
             <div className="tsp-icra-modal-btns">
 
               <button
-                className="tsp-icra-modal-cancel"
-                onClick={() => {
-                  setIsExecutionModalOpen(
-                    false,
-                  );
-
-                  setExecutionFile(
-                    null,
-                  );
-                }}
-              >
-                Xeyir
-              </button>
-
-              <button
                 className={`tsp-icra-modal-confirm ${
                   isInProgress
                     ? "tamamla"
@@ -2872,6 +2921,21 @@ function TaskSidePanel({
                 ) : (
                   <>Bəli</>
                 )}
+              </button>
+
+              <button
+                className="tsp-icra-modal-cancel"
+                onClick={() => {
+                  setIsExecutionModalOpen(
+                    false,
+                  );
+
+                  setExecutionFile(
+                    null,
+                  );
+                }}
+              >
+                Xeyir
               </button>
 
             </div>
@@ -3000,7 +3064,7 @@ function TaskSidePanel({
                       <FaCalendarAlt className="tsp-section-icon" />
 
                       <span>
-                        Son createdAt
+                        Son icra tarixi
                       </span>
                     </div>
 
@@ -3311,6 +3375,11 @@ function TaskSidePanel({
                   className={`tsp-icra-header-btn${
                     canMarkTaskComplete ? " tamamla" : " done"
                   }`}
+                  title={
+                    myStatus === "gozlenir"
+                      ? "Əvvəlcə tapşırığı icraya götürün"
+                      : undefined
+                  }
                   onClick={() => {
                     if (canMarkTaskComplete) {
                       setExecutionModalMode(
@@ -3325,6 +3394,29 @@ function TaskSidePanel({
                 >
                   <FaCheckDouble /> Tamamla
                 </button>
+
+                {canRevertExecution && (
+                  <button
+                    type="button"
+                    className="tsp-icra-header-btn revert"
+                    title="İcraya götürməni geri götür"
+                    onClick={() => void handleRevertExecution()}
+                  >
+                    ↩ İcranı geri götür
+                  </button>
+                )}
+
+                {canWithdrawCompletion && (
+                  <button
+                    type="button"
+                    className="tsp-icra-header-btn revert"
+                    title="Tamamlamanı geri götür"
+                    onClick={() => void handleWithdrawCompletion()}
+                  >
+                    ↩ Tamamlamanı geri götür
+                  </button>
+                )}
+
 
               </div>
 
@@ -3624,7 +3716,7 @@ function TaskSidePanel({
                       <FaCalendarAlt className="tsp-section-icon" />
 
                       <span>
-                        Son createdAt
+                        Son icra tarixi
                       </span>
                     </div>
 
@@ -3985,6 +4077,11 @@ function TaskSidePanel({
                   className={`tsp-icra-header-btn${
                     canMarkTaskComplete ? " tamamla" : " done"
                   }`}
+                  title={
+                    myStatus === "gozlenir"
+                      ? "Əvvəlcə tapşırığı icraya götürün"
+                      : undefined
+                  }
                   onClick={() => {
                     if (canMarkTaskComplete) {
                       setExecutionModalMode(
@@ -3999,6 +4096,29 @@ function TaskSidePanel({
                 >
                   <FaCheckDouble /> Tamamla
                 </button>
+
+                {canRevertExecution && (
+                  <button
+                    type="button"
+                    className="tsp-icra-header-btn revert"
+                    title="İcraya götürməni geri götür"
+                    onClick={() => void handleRevertExecution()}
+                  >
+                    ↩ İcranı geri götür
+                  </button>
+                )}
+
+                {canWithdrawCompletion && (
+                  <button
+                    type="button"
+                    className="tsp-icra-header-btn revert"
+                    title="Tamamlamanı geri götür"
+                    onClick={() => void handleWithdrawCompletion()}
+                  >
+                    ↩ Tamamlamanı geri götür
+                  </button>
+                )}
+
 
               </div>
 
@@ -4197,7 +4317,7 @@ function TaskSidePanel({
                       <FaCalendarAlt className="tsp-section-icon" />
 
                       <span>
-                        Son createdAt
+                        Son icra tarixi
                       </span>
                     </div>
 
@@ -4734,7 +4854,7 @@ function TaskSidePanel({
                     <FaCalendarAlt className="tsp-section-icon" />
 
                     <span>
-                      Son createdAt
+                      Son icra tarixi
                     </span>
 
                   </div>

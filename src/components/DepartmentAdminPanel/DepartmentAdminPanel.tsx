@@ -29,6 +29,9 @@ interface Props {
   currentUser: User;
   onLogout: () => void;
   onGoToDashboard: () => void;
+  embedded?: boolean;
+  activePage?: "users" | "performans" | "elanlar";
+  onActivePageChange?: (page: "users" | "performans" | "elanlar") => void;
 }
 
 const generateCredentials = (fullName: string) => {
@@ -47,9 +50,14 @@ const generateCredentials = (fullName: string) => {
   return { login, password };
 };
 
-function DepartmentAdminPanel({ currentUser, onLogout, onGoToDashboard }: Props) {
+function DepartmentAdminPanel({ currentUser, onLogout, onGoToDashboard, embedded = false, activePage: controlledPage, onActivePageChange }: Props) {
   type PageType = "users" | "performans" | "elanlar";
-  const [activePage, setActivePage] = useState<PageType>("users");
+  const [uncontrolledPage, setUncontrolledPage] = useState<PageType>("users");
+  const activePage = controlledPage ?? uncontrolledPage;
+  const setActivePage = (page: PageType) => {
+    setUncontrolledPage(page);
+    onActivePageChange?.(page);
+  };
   const [department, setDepartment] = useState<Department | null>(null);
   const [companyLogo, setCompanyLogo] = useState<string | undefined>(undefined);
   const [users, setUsers] = useState<User[]>([]);
@@ -212,14 +220,14 @@ function DepartmentAdminPanel({ currentUser, onLogout, onGoToDashboard }: Props)
 
   if (!department) {
     return (
-      <div className="bap-container">
+      <div className={`bap-container${embedded ? " embedded" : ""}`}>
         <p style={{ color: "#ff6b6b", padding: 20 }}>Bölmə məlumatları yüklənir...</p>
       </div>
     );
   }
 
   return (
-    <div className="bap-container">
+    <div className={`bap-container${embedded ? " embedded" : ""}`}>
       {/* SIDEBAR */}
       <div className="bap-sidebar">
         {companyLogo

@@ -32,9 +32,11 @@
 
   overflow: hidden;
 
-  background: #f5f6f8;
+  background: var(--bg-primary);
 
-  color: #242424;
+  color: var(--text-primary);
+
+  transition: background-color 0.3s, color 0.3s;
 }
 
 
@@ -67,9 +69,9 @@
   min-height: 520px;
   max-height: 560px;
 
-  background: #ffffff;
+  background: var(--bg-secondary);
 
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-primary);
 
   border-radius: 10px;
 
@@ -98,7 +100,7 @@
 
   padding: 42px 44px;
 
-  background: #ffffff;
+  background: var(--bg-secondary);
 
   position: relative;
 }
@@ -165,7 +167,7 @@
 
   font-weight: 600;
 
-  color: #242424;
+  color: var(--text-primary);
 
   margin: 0 0 7px 0;
 
@@ -182,7 +184,7 @@
 
   line-height: 1.5;
 
-  color: #616161;
+  color: var(--text-secondary);
 
   margin: 0;
 }
@@ -221,7 +223,7 @@
 
   font-weight: 600;
 
-  color: #323130;
+  color: var(--text-primary);
 }
 
 
@@ -247,7 +249,7 @@
 
   left: 12px;
 
-  color: #8a8886;
+  color: var(--text-muted);
 
   font-size: 13px;
 
@@ -270,17 +272,17 @@
   padding:
     0 14px 0 36px;
 
-  border: 1px solid #c8c6c4;
+  border: 1px solid var(--border-primary);
 
   border-radius: 4px;
 
   font-size: 13px;
 
-  color: #242424;
+  color: var(--text-primary);
 
   outline: none;
 
-  background: #ffffff;
+  background: var(--bg-input);
 
   transition:
     border-color 0.15s ease,
@@ -293,7 +295,7 @@
    ========================================================= */
 
 .input-wrapper input::placeholder {
-  color: #8a8886;
+  color: var(--text-muted);
 
   opacity: 1;
 }
@@ -304,7 +306,7 @@
    ========================================================= */
 
 .input-wrapper input:hover {
-  border-color: #8a8886;
+  border-color: var(--text-muted);
 }
 
 
@@ -313,10 +315,10 @@
    ========================================================= */
 
 .input-wrapper input:focus {
-  border-color: #2564cf;
+  border-color: var(--accent);
 
   box-shadow:
-    0 0 0 1px #2564cf;
+    0 0 0 1px var(--accent);
 }
 
 
@@ -325,7 +327,7 @@
    ========================================================= */
 
 .input-wrapper:focus-within .input-icon {
-  color: #2564cf;
+  color: var(--accent);
 }
 
 
@@ -342,7 +344,7 @@
 
   border: none;
 
-  color: #8a8886;
+  color: var(--text-muted);
 
   cursor: pointer;
 
@@ -358,7 +360,7 @@
 
 
 .toggle-parol:hover {
-  color: #2564cf;
+  color: var(--accent);
 }
 
 
@@ -390,14 +392,14 @@
 
   font-size: 12px;
 
-  color: #323130;
+  color: var(--text-primary);
 
   cursor: pointer;
 }
 
 
 .checkbox-label input {
-  accent-color: #2564cf;
+  accent-color: var(--accent);
 
   width: 14px;
   height: 14px;
@@ -413,7 +415,7 @@
 .forgot-link {
   font-size: 12px;
 
-  color: #2564cf;
+  color: var(--accent);
 
   text-decoration: none;
 
@@ -425,7 +427,7 @@
 
 
 .forgot-link:hover {
-  color: #174ea6;
+  color: var(--accent-hover);
 
   text-decoration: underline;
 }
@@ -436,19 +438,19 @@
    ========================================================= */
 
 .error-message {
-  color: #a4262c;
+  color: var(--danger);
 
   font-size: 12px;
 
   line-height: 1.4;
 
-  background: #fdf3f4;
+  background: var(--danger-bg);
 
   padding: 8px 10px;
 
   border-radius: 4px;
 
-  border: 1px solid #f1c7ca;
+  border: 1px solid var(--danger-border);
 
   text-align: left;
 }
@@ -463,7 +465,7 @@
 
   height: 42px;
 
-  background: #2564cf;
+  background: var(--accent);
 
   color: #ffffff;
 
@@ -495,7 +497,7 @@
    ========================================================= */
 
 .login-btn:hover:not(:disabled) {
-  background: #185abd;
+  background: var(--accent-hover);
 
   box-shadow:
     0 3px 8px rgba(37, 100, 207, 0.20);
@@ -507,7 +509,7 @@
    ========================================================= */
 
 .login-btn:active:not(:disabled) {
-  background: #124b9e;
+  background: var(--accent-hover);
 
   box-shadow: none;
 }
@@ -562,7 +564,7 @@
 
   font-size: 11px;
 
-  color: #8a8886;
+  color: var(--text-muted);
 
   margin-top: auto;
 
@@ -579,7 +581,7 @@
   .login-page {
     padding: 0;
 
-    background: #ffffff;
+    background: var(--bg-secondary);
   }
 
 

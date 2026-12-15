@@ -6,6 +6,15 @@
   transition: background 0.3s;
 }
 
+.sa-container.embedded {
+  height: 100%;
+  min-height: 0;
+}
+
+.sa-container.embedded .sa-sidebar {
+  display: none;
+}
+
 .sa-sidebar {
   width: 220px;
   flex-shrink: 0;

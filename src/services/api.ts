@@ -532,13 +532,17 @@ export const tasksAPI = {
     requireTaskGuid(id);
     return mapTaskDto(await request(`/tasks/${id}/submit-completion`, { method: "POST" }));
   },
+  withdrawCompletion: async (id: string) => {
+    requireTaskGuid(id);
+    return mapTaskDto(await request(`/tasks/${id}/withdraw-completion`, { method: "POST" }));
+  },
   reviewCompletion: async (id: string, approve: boolean) => {
     requireTaskGuid(id);
     return mapTaskDto(await request(`/tasks/${id}/completion-review`, {
       method: "PATCH", body: JSON.stringify({ Approve: approve }),
     }));
   },
-  updateStatus: async (id: string, status: string) =>
+  updateStatus: async (id: string, status: string | number) =>
     request(`/tasks/${id}/status`, {
       method: "PATCH",
       body: JSON.stringify(status),

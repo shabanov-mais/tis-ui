@@ -38,6 +38,9 @@ import RankSelect from "../shared/RankSelect";
 interface SuperAdminPanelProps {
   currentUser: User;
   onLogout: () => void;
+  embedded?: boolean;
+  activePage?: "companies" | "bolmeler" | "users" | "performans" | "elanlar" | "aktivlik";
+  onActivePageChange?: (page: "companies" | "bolmeler" | "users" | "performans" | "elanlar" | "aktivlik") => void;
 }
 
 const generateCredentials = (fullName: string) => {
@@ -66,7 +69,7 @@ const generateCredentials = (fullName: string) => {
   return { login, password };
 };
 
-function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
+function SuperAdminPanel({ currentUser, onLogout, embedded = false, activePage: controlledPage, onActivePageChange }: SuperAdminPanelProps) {
   type PageType =
     | "companies"
     | "users"
@@ -74,7 +77,12 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
     | "performans"
     | "elanlar"
     | "aktivlik";
-  const [activePage, setActivePage] = useState<PageType>("companies");
+  const [uncontrolledPage, setUncontrolledPage] = useState<PageType>("companies");
+  const activePage = controlledPage ?? uncontrolledPage;
+  const setActivePage = (page: PageType) => {
+    setUncontrolledPage(page);
+    onActivePageChange?.(page);
+  };
   const [companies, setCompanies] = useState<Company[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -411,7 +419,7 @@ function SuperAdminPanel({ currentUser, onLogout }: SuperAdminPanelProps) {
   };
 
   return (
-    <div className="sa-container">
+    <div className={`sa-container${embedded ? " embedded" : ""}`}>
       <div className="sa-sidebar">
         <div className="sa-logo">TİS</div>
         <div className="sa-logo-sub">Super Admin</div>

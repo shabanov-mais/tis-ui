@@ -1,5 +1,6 @@
 
 import { useState, useEffect, useRef, Fragment } from "react";
+import { createPortal } from "react-dom";
 import {
   FaPlus,
   FaRegCircle,
@@ -31,6 +32,10 @@ import TaskModal from "../TaskModal/TaskModal";
 import type { NewTask } from "../TaskModal/TaskModal";
 import TaskSidePanel from "../shared/TaskSidePanel";
 import NotificationCenter from "../shared/NotificationCenter";
+import InstitutionAdminPanel from "../InstitutionAdminPanel/InstitutionAdminPanel";
+import DepartmentAdminPanel from "../DepartmentAdminPanel/DepartmentAdminPanel";
+import SuperAdminPanel from "../SuperAdminPanel/SuperAdminPanel";
+import type { User as PanelUser } from "../../services/dataService";
 import NoteDetailModal from "../TaskDetailModal/NoteDetailModal";
 import AnnouncementNotice from "./AnnouncementNotice";
 import { addLog } from "../shared/logHelper";
@@ -50,7 +55,6 @@ interface User {
 interface DashboardProps {
   currentUser: User;
   onLogout: () => void;
-  onGoToAdminPanel: () => void;
 }
 
 interface Note {
@@ -255,10 +259,17 @@ const formatDate = (d: Date) => {
 function Dashboard({
   currentUser,
   onLogout,
-  onGoToAdminPanel,
 }: DashboardProps) {
   const [activePage, setActivePage] = useState<
-    "tasks" | "notes" | "ayarlar"
+    | "tasks"
+    | "notes"
+    | "ayarlar"
+    | "bolmeler"
+    | "users"
+    | "performans"
+    | "elanlar"
+    | "companies"
+    | "aktivlik"
   >("tasks");
 
   const [newLogin, setNewLogin] = useState("");
@@ -1681,13 +1692,9 @@ function Dashboard({
       : [];
     const lastRouteRecipient = lastRouteRecipients[lastRouteRecipients.length - 1];
 
-    // Yönləndirmə zənciri: mənim göndərdiyim ilk addımdan sonrakı bütün
-    // alıcılar. Birinci (birbaşa mənim verdiyim) tam status rəngi ilə,
-    // sonrakılar yalnız informativ (boz) göstərilir.
-    const myRouteIndex = task.routingHistory?.findIndex(
-      (step) => step.fromLogin === currentUser.login,
-    ) ?? -1;
-
+    // Yönləndirmə zənciri hər kəsə görünür. Müəssisə rəhbəri (Admin) üçün
+    // ilk icraçı (bölmə rəhbəri) tam status rəngində, sonrakılar informativ
+    // (boz); digər rollarda hər kəsin statusu tam rəngdə göstərilir.
     const chainPeople: {
       login: string;
       fullName: string;
@@ -1696,9 +1703,8 @@ function Dashboard({
       isObserver?: boolean;
       _informational?: boolean;
     }[] = [];
-    if (myRouteIndex >= 0 && task.routingHistory) {
-      task.routingHistory.forEach((step, stepIndex) => {
-        if (stepIndex < myRouteIndex) return;
+    if (task.routingHistory) {
+      for (const step of task.routingHistory) {
         for (const recipient of step.recipients) {
           if (recipient.isInformationOnly) continue;
           if (chainPeople.some((p) => p.login === recipient.login)) continue;
@@ -1710,9 +1716,13 @@ function Dashboard({
               fullName: recipient.fullName,
               status: "gozlenir",
             };
-          chainPeople.push({ ...person, _informational: stepIndex > myRouteIndex });
+          chainPeople.push({
+            ...person,
+            _informational:
+              currentUser.role === "Admin" && chainPeople.length > 0,
+          });
         }
-      });
+      }
     }
     const showChain = chainPeople.length > 1;
 
@@ -2011,6 +2021,10 @@ function Dashboard({
           <FaComment />
         </span>
 
+        {task.deadline && (
+          <span className="task-meta-divider" aria-hidden="true" />
+        )}
+
         <span className="task-deadline-slot">
           {task.deadline && (
             <span
@@ -2074,9 +2088,6 @@ function Dashboard({
             true,
           )
         }
-        onGoToAdminPanel={
-          onGoToAdminPanel
-        }
         activePage={
           activePage
         }
@@ -2087,7 +2098,13 @@ function Dashboard({
             page as
               | "tasks"
               | "notes"
-              | "ayarlar",
+              | "ayarlar"
+              | "bolmeler"
+              | "users"
+              | "performans"
+              | "elanlar"
+              | "companies"
+              | "aktivlik",
           )
         }
         isCollapsed={
@@ -2102,6 +2119,70 @@ function Dashboard({
       />
 
       <main className="main-content">
+        {currentUser.role === "Admin" &&
+          ["bolmeler", "users", "performans", "elanlar"].includes(activePage) && (
+            <div className="dashboard-admin-content">
+              <InstitutionAdminPanel
+                embedded
+                currentUser={currentUser as unknown as PanelUser}
+                onLogout={onLogout}
+                onGoToDashboard={() => setActivePage("tasks")}
+                activePage={
+                  activePage as
+                    | "bolmeler"
+                    | "users"
+                    | "performans"
+                    | "elanlar"
+                }
+                onActivePageChange={(page) => setActivePage(page)}
+              />
+            </div>
+          )}
+
+        {currentUser.role === "DepartmentAdmin" &&
+          ["users", "performans", "elanlar"].includes(activePage) && (
+            <div className="dashboard-admin-content">
+              <DepartmentAdminPanel
+                embedded
+                currentUser={currentUser as unknown as PanelUser}
+                onLogout={onLogout}
+                onGoToDashboard={() => setActivePage("tasks")}
+                activePage={
+                  activePage as "users" | "performans" | "elanlar"
+                }
+                onActivePageChange={(page) => setActivePage(page)}
+              />
+            </div>
+          )}
+
+        {currentUser.role === "SuperAdmin" &&
+          [
+            "companies",
+            "bolmeler",
+            "users",
+            "performans",
+            "elanlar",
+            "aktivlik",
+          ].includes(activePage) && (
+            <div className="dashboard-admin-content">
+              <SuperAdminPanel
+                embedded
+                currentUser={currentUser as unknown as PanelUser}
+                onLogout={onLogout}
+                activePage={
+                  activePage as
+                    | "companies"
+                    | "bolmeler"
+                    | "users"
+                    | "performans"
+                    | "elanlar"
+                    | "aktivlik"
+                }
+                onActivePageChange={(page) => setActivePage(page)}
+              />
+            </div>
+          )}
+
         {activePage ===
           "tasks" && (
           <section className="bolme">
@@ -2479,21 +2560,21 @@ function Dashboard({
                                 <div className="task-approval-hover-actions">
                                   <button
                                     type="button"
-                                    className="task-approval-action reject"
-                                    title="Düzəlişə qaytar"
-                                    aria-label="Düzəlişə qaytar"
-                                    onClick={(e) => handleTaskCompletionReview(e, task, false)}
-                                  >
-                                    <FaTimes />
-                                  </button>
-                                  <button
-                                    type="button"
                                     className="task-approval-action approve"
                                     title="Təsdiqlə"
                                     aria-label="Təsdiqlə"
                                     onClick={(e) => handleTaskCompletionReview(e, task, true)}
                                   >
                                     <FaCheck />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="task-approval-action reject"
+                                    title="Düzəlişə qaytar"
+                                    aria-label="Düzəlişə qaytar"
+                                    onClick={(e) => handleTaskCompletionReview(e, task, false)}
+                                  >
+                                    <FaTimes />
                                   </button>
                                 </div>
                               </>
@@ -3509,7 +3590,7 @@ function Dashboard({
         }
       />
 
-      {isLogoutModalOpen && (
+      {isLogoutModalOpen && createPortal(
         <div
           className="logout-modal-overlay"
           onClick={() =>
@@ -3578,7 +3659,8 @@ function Dashboard({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {isEmailModalOpen && (

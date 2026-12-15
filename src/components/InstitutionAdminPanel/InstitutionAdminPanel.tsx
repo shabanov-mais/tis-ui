@@ -38,6 +38,9 @@ interface Props {
   currentUser: User;
   onLogout: () => void;
   onGoToDashboard: () => void;
+  embedded?: boolean;
+  activePage?: "bolmeler" | "users" | "performans" | "elanlar";
+  onActivePageChange?: (page: "bolmeler" | "users" | "performans" | "elanlar") => void;
 }
 
 const generateCredentials = (fullName: string) => {
@@ -56,9 +59,14 @@ const generateCredentials = (fullName: string) => {
   return { login, password };
 };
 
-function InstitutionAdminPanel({ currentUser, onLogout, onGoToDashboard }: Props) {
+function InstitutionAdminPanel({ currentUser, onLogout, onGoToDashboard, embedded = false, activePage: controlledPage, onActivePageChange }: Props) {
   type PageType = "bolmeler" | "users" | "performans" | "elanlar";
-  const [activePage, setActivePage] = useState<PageType>("bolmeler");
+  const [uncontrolledPage, setUncontrolledPage] = useState<PageType>("bolmeler");
+  const activePage = controlledPage ?? uncontrolledPage;
+  const setActivePage = (page: PageType) => {
+    setUncontrolledPage(page);
+    onActivePageChange?.(page);
+  };
   const [company, setCompany] = useState<Company | null>(null);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [users, setUsers] = useState<User[]>([]);
@@ -306,14 +314,14 @@ function InstitutionAdminPanel({ currentUser, onLogout, onGoToDashboard }: Props
 
   if (!company) {
     return (
-      <div className="map-container">
+      <div className={`map-container${embedded ? " embedded" : ""}`}>
         <p className="map-yuklenme">Müəssisə məlumatları yüklənir...</p>
       </div>
     );
   }
 
   return (
-    <div className="map-container">
+    <div className={`map-container${embedded ? " embedded" : ""}`}>
       <div className="map-sidebar">
         {(company as any).logo
           ? <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '8px 0' }}>

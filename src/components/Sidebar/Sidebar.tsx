@@ -4,9 +4,14 @@ import {
   FaStickyNote,
   FaSignOutAlt,
   FaCog,
-  FaUserShield,
   FaArrowRight,
   FaArrowLeft,
+  FaLayerGroup,
+  FaUsers,
+  FaChartBar,
+  FaBullhorn,
+  FaBuilding,
+  FaHistory,
 } from "react-icons/fa";
 import { institutionsAPI, mapInstitutionDto, getRoleDisplayName } from "../../services/api";
 import "./Sidebar.css";
@@ -20,12 +25,22 @@ interface User {
   rank?: string;
 }
 
+type SidebarPage =
+  | "tasks"
+  | "notes"
+  | "ayarlar"
+  | "bolmeler"
+  | "users"
+  | "performans"
+  | "elanlar"
+  | "companies"
+  | "aktivlik";
+
 interface SidebarProps {
   currentUser: User;
   onLogout: () => void;
-  activePage: "tasks" | "notes" | "ayarlar";
-  onPageChange: (page: "tasks" | "notes" | "ayarlar") => void;
-  onGoToAdminPanel?: () => void;
+  activePage: SidebarPage;
+  onPageChange: (page: SidebarPage) => void;
   isCollapsed?: boolean;
   onToggleCollapse: () => void;
 }
@@ -35,7 +50,6 @@ function Sidebar({
   onLogout,
   activePage,
   onPageChange,
-  onGoToAdminPanel,
   isCollapsed = false,
   onToggleCollapse,
 }: SidebarProps) {
@@ -56,8 +70,12 @@ function Sidebar({
       .catch(() => {});
   }, [currentUser.companyId]);
 
-  const isAdmin =
-    currentUser.role === "Admin" || currentUser.role === "DepartmentAdmin";
+  const isSuperAdmin = currentUser.role === "SuperAdmin";
+  const isInstitutionAdmin = currentUser.role === "Admin";
+  const canManage =
+    isSuperAdmin ||
+    isInstitutionAdmin ||
+    currentUser.role === "DepartmentAdmin";
 
   const handleLogoutClick = () => {
     onLogout();
@@ -141,20 +159,98 @@ function Sidebar({
             <span className="sidebar-nav-label">Parametrlər</span>
           )}
         </div>
+
+        {isSuperAdmin && (
+          <div
+            className={`sidebar-nav-item ${
+              activePage === "companies" ? "aktiv" : ""
+            }`}
+            onClick={() => onPageChange("companies")}
+            title="Müəssisələr"
+          >
+            <FaBuilding className="sidebar-nav-icon" />
+            {!isCollapsed && (
+              <span className="sidebar-nav-label">Müəssisələr</span>
+            )}
+          </div>
+        )}
+
+        {(isInstitutionAdmin || isSuperAdmin) && (
+          <div
+            className={`sidebar-nav-item ${
+              activePage === "bolmeler" ? "aktiv" : ""
+            }`}
+            onClick={() => onPageChange("bolmeler")}
+            title="Bölmələr"
+          >
+            <FaLayerGroup className="sidebar-nav-icon" />
+            {!isCollapsed && (
+              <span className="sidebar-nav-label">Bölmələr</span>
+            )}
+          </div>
+        )}
+
+        {canManage && (
+          <>
+            <div
+              className={`sidebar-nav-item ${
+                activePage === "users" ? "aktiv" : ""
+              }`}
+              onClick={() => onPageChange("users")}
+              title="İstifadəçilər"
+            >
+              <FaUsers className="sidebar-nav-icon" />
+              {!isCollapsed && (
+                <span className="sidebar-nav-label">İstifadəçilər</span>
+              )}
+            </div>
+
+            <div
+              className={`sidebar-nav-item ${
+                activePage === "performans" ? "aktiv" : ""
+              }`}
+              onClick={() => onPageChange("performans")}
+              title="Performans"
+            >
+              <FaChartBar className="sidebar-nav-icon" />
+              {!isCollapsed && (
+                <span className="sidebar-nav-label">Performans</span>
+              )}
+            </div>
+
+            <div
+              className={`sidebar-nav-item ${
+                activePage === "elanlar" ? "aktiv" : ""
+              }`}
+              onClick={() => onPageChange("elanlar")}
+              title="Elanlar"
+            >
+              <FaBullhorn className="sidebar-nav-icon" />
+              {!isCollapsed && (
+                <span className="sidebar-nav-label">Elanlar</span>
+              )}
+            </div>
+          </>
+        )}
+
+        {isSuperAdmin && (
+          <div
+            className={`sidebar-nav-item ${
+              activePage === "aktivlik" ? "aktiv" : ""
+            }`}
+            onClick={() => onPageChange("aktivlik")}
+            title="Aktivlik"
+          >
+            <FaHistory className="sidebar-nav-icon" />
+            {!isCollapsed && (
+              <span className="sidebar-nav-label">Aktivlik</span>
+            )}
+          </div>
+        )}
       </nav>
 
       {/* ===== AŞAĞI ===== */}
       <div className="sidebar-footer">
-        {isAdmin && onGoToAdminPanel && (
-          <button
-            className="sidebar-icon-btn"
-            onClick={onGoToAdminPanel}
-            title="İdarəetmə"
-          >
-            <FaUserShield />
-          </button>
-        )}
-
         <button
           className="sidebar-icon-btn danger"
           onClick={handleLogoutClick}
