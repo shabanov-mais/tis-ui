@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Fragment } from "react";
 import {
   FaPlus,
   FaRegCircle,
@@ -1680,18 +1680,56 @@ function Dashboard({
           .filter((recipient) => !recipient.isInformationOnly)
       : [];
     const lastRouteRecipient = lastRouteRecipients[lastRouteRecipients.length - 1];
-    const people: any[] = lastRouteRecipient
-      ? [
-          assignedPeople.find((person) =>
-            person.login === lastRouteRecipient.login ||
-            person.id === lastRouteRecipient.userId,
-          ) || {
-            login: lastRouteRecipient.login,
-            fullName: lastRouteRecipient.fullName,
-            status: "gozlenir",
-          },
-        ]
-      : assignedPeople.slice(-1);
+
+    // Yönləndirmə zənciri: mənim göndərdiyim ilk addımdan sonrakı bütün
+    // alıcılar. Birinci (birbaşa mənim verdiyim) tam status rəngi ilə,
+    // sonrakılar yalnız informativ (boz) göstərilir.
+    const myRouteIndex = task.routingHistory?.findIndex(
+      (step) => step.fromLogin === currentUser.login,
+    ) ?? -1;
+
+    const chainPeople: {
+      login: string;
+      fullName: string;
+      status?: string;
+      id?: string;
+      isObserver?: boolean;
+      _informational?: boolean;
+    }[] = [];
+    if (myRouteIndex >= 0 && task.routingHistory) {
+      task.routingHistory.forEach((step, stepIndex) => {
+        if (stepIndex < myRouteIndex) return;
+        for (const recipient of step.recipients) {
+          if (recipient.isInformationOnly) continue;
+          if (chainPeople.some((p) => p.login === recipient.login)) continue;
+          const person =
+            assignedPeople.find(
+              (p) => p.login === recipient.login || p.id === recipient.userId,
+            ) || {
+              login: recipient.login,
+              fullName: recipient.fullName,
+              status: "gozlenir",
+            };
+          chainPeople.push({ ...person, _informational: stepIndex > myRouteIndex });
+        }
+      });
+    }
+    const showChain = chainPeople.length > 1;
+
+    const people: any[] = showChain
+      ? chainPeople
+      : lastRouteRecipient
+        ? [
+            assignedPeople.find((person) =>
+              person.login === lastRouteRecipient.login ||
+              person.id === lastRouteRecipient.userId,
+            ) || {
+              login: lastRouteRecipient.login,
+              fullName: lastRouteRecipient.fullName,
+              status: "gozlenir",
+            },
+          ]
+        : assignedPeople.slice(-1);
 
     const subs: any[] =
       task.subTasks ||
@@ -1894,42 +1932,48 @@ function Dashboard({
           title="Hazırda icra edənlər"
         >
           {visible.map(
-            (s) => (
-              <span
-                key={
-                  s.login
-                }
-                className={`task-icraci-chip status-${
-                  s.status ||
-                  "gozlenir"
-                }`}
-                title={`${s.fullName}${
-                  s.isObserver
-                    ? " (nəzarətçi)"
-                    : ""
-                }`}
-              >
-                <span className="icraci-avatar">
-                  {(
-                    s.fullName ||
-                    "?"
-                  )
-                    .charAt(
-                      0,
-                    )
-                    .toUpperCase()}
-                </span>
-
-                <span className="icraci-name">
-                  {s.fullName}
-                </span>
-
-                {s.isObserver && (
-                  <span className="nezaretci-n">
-                    N
-                  </span>
+            (s, chipIndex) => (
+              <Fragment key={s.login}>
+                {showChain && chipIndex > 0 && (
+                  <span className="icraci-chain-arrow">→</span>
                 )}
-              </span>
+                <span
+                  className={`task-icraci-chip status-${
+                    s.status ||
+                    "gozlenir"
+                  }${s._informational ? " informational" : ""}`}
+                  title={`${s.fullName}${
+                    s._informational
+                      ? " (informativ)"
+                      : ""
+                  }${
+                    s.isObserver
+                      ? " (nəzarətçi)"
+                      : ""
+                  }`}
+                >
+                  <span className="icraci-avatar">
+                    {(
+                      s.fullName ||
+                      "?"
+                    )
+                      .charAt(
+                        0,
+                      )
+                      .toUpperCase()}
+                  </span>
+
+                  <span className="icraci-name">
+                    {s.fullName}
+                  </span>
+
+                  {s.isObserver && (
+                    <span className="nezaretci-n">
+                      N
+                    </span>
+                  )}
+                </span>
+              </Fragment>
             ),
           )}
 

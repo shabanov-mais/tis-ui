@@ -3323,7 +3323,7 @@ function TaskSidePanel({
                     }
                   }}
                 >
-                  <FaCheckDouble /> Tamamladım
+                  <FaCheckDouble /> Tamamla
                 </button>
 
               </div>
@@ -3997,7 +3997,7 @@ function TaskSidePanel({
                     }
                   }}
                 >
-                  <FaCheckDouble /> Tamamladım
+                  <FaCheckDouble /> Tamamla
                 </button>
 
               </div>
