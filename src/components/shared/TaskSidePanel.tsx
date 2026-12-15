@@ -3,6 +3,7 @@ import {
   canDelegateTaskTo,
   usersAPI,
   favoritesAPI,
+  taskFavoritesAPI,
   normalizeUserRole,
   mapUserDto,
   departmentsAPI,
@@ -215,6 +216,9 @@ function TaskSidePanel({
     useState<User[]>([]);
 
   const [favoriteIds, setFavoriteIds] =
+    useState<string[]>([]);
+
+  const [taskFavoriteIds, setTaskFavoriteIds] =
     useState<string[]>([]);
 
   const [candidateUsers, setCandidateUsers] =
@@ -611,6 +615,11 @@ function TaskSidePanel({
           .getMine()
           .then((ids) => setFavoriteIds((ids || []).map(String)))
           .catch(() => setFavoriteIds([]));
+
+        taskFavoritesAPI
+          .getMine()
+          .then((ids) => setTaskFavoriteIds((ids || []).map(String)))
+          .catch(() => setTaskFavoriteIds([]));
       })
       .catch((error) => {
         setAllUsers([]);
@@ -728,6 +737,8 @@ function TaskSidePanel({
 
   const handleNoteSave =
     () => {
+      if (!isOwner) return;
+
       if (
         note !==
         task.note
@@ -739,21 +750,33 @@ function TaskSidePanel({
       }
     };
 
+  const handleNoteKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!isOwner || e.key !== "Enter" || e.shiftKey) return;
+    e.preventDefault();
+    handleNoteSave();
+    e.currentTarget.blur();
+  };
+
   /* =========================================================
-     TƏCİLİ
+     FAVORİT TASK (şəxsi — hər istifadəçi özü üçün)
      ========================================================= */
 
-  const handleUrgentToggle =
-    () => {
-      if (!isOwner)
-        return;
-
-      onUpdateTask({
-        ...task,
-        isUrgent:
-          !task.isUrgent,
-      });
-    };
+  const handleTaskFavoriteToggle = async () => {
+    if (!task.id) return;
+    const taskId = task.id;
+    const isFavorite = taskFavoriteIds.includes(taskId);
+    setTaskFavoriteIds((prev) =>
+      isFavorite ? prev.filter((id) => id !== taskId) : [...prev, taskId],
+    );
+    try {
+      if (isFavorite) await taskFavoritesAPI.remove(taskId);
+      else await taskFavoritesAPI.add(taskId);
+    } catch {
+      setTaskFavoriteIds((prev) =>
+        isFavorite ? [...prev, taskId] : prev.filter((id) => id !== taskId),
+      );
+    }
+  };
 
   /* =========================================================
      TAMAMLA
@@ -3112,23 +3135,18 @@ function TaskSidePanel({
                   </div>
                 )}
 
-                {task.note && (
-                  <div className="tsp-section">
-
-                    <div className="tsp-section-header">
-                      <span>
-                        📝 Qeyd
-                      </span>
-                    </div>
-
-                    <p className="tsp-icraci-qeyd">
-                      {
-                        task.note
-                      }
-                    </p>
-
-                  </div>
-                )}
+                <div className="tsp-section">
+                  <textarea
+                    className="tsp-qeyd"
+                    placeholder={isOwner ? "Qeyd əlavə et..." : "Qeyd yoxdur"}
+                    readOnly={!isOwner}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    onBlur={handleNoteSave}
+                    onKeyDown={handleNoteKeyDown}
+                    rows={2}
+                  />
+                </div>
 
                 {task.completedAt && (
                   <div className="tsp-section">
@@ -3312,12 +3330,18 @@ function TaskSidePanel({
 
               <span
                 className={`tsp-star${
-                  task.isUrgent
+                  task.id && taskFavoriteIds.includes(task.id)
                     ? " aktiv"
                     : ""
-                } disabled`}
+                }`}
+                title={
+                  task.id && taskFavoriteIds.includes(task.id)
+                    ? "Favoritlərdən çıxar"
+                    : "Favoritlərə əlavə et"
+                }
+                onClick={() => void handleTaskFavoriteToggle()}
               >
-                {task.isUrgent
+                {task.id && taskFavoriteIds.includes(task.id)
                   ? "★"
                   : "☆"}
               </span>
@@ -3706,7 +3730,7 @@ function TaskSidePanel({
 
                   <textarea
                     className="tsp-qeyd"
-                    placeholder="Qeyd əlavə et..."
+                    placeholder={isOwner ? "Qeyd əlavə et..." : "Qeyd yoxdur"} readOnly={!isOwner}
                     value={
                       note
                     }
@@ -3719,6 +3743,7 @@ function TaskSidePanel({
                     onBlur={
                       handleNoteSave
                     }
+                    onKeyDown={handleNoteKeyDown}
                     rows={
                       2
                     }
@@ -3979,12 +4004,18 @@ function TaskSidePanel({
 
               <span
                 className={`tsp-star${
-                  task.isUrgent
+                  task.id && taskFavoriteIds.includes(task.id)
                     ? " aktiv"
                     : ""
-                } disabled`}
+                }`}
+                title={
+                  task.id && taskFavoriteIds.includes(task.id)
+                    ? "Favoritlərdən çıxar"
+                    : "Favoritlərə əlavə et"
+                }
+                onClick={() => void handleTaskFavoriteToggle()}
               >
-                {task.isUrgent
+                {task.id && taskFavoriteIds.includes(task.id)
                   ? "★"
                   : "☆"}
               </span>
@@ -4236,23 +4267,18 @@ function TaskSidePanel({
                   </div>
                 )}
 
-                {task.note && (
-                  <div className="tsp-section">
-
-                    <div className="tsp-section-header">
-                      <span>
-                        📝 Qeyd
-                      </span>
-                    </div>
-
-                    <p className="tsp-icraci-qeyd">
-                      {
-                        task.note
-                      }
-                    </p>
-
-                  </div>
-                )}
+                <div className="tsp-section">
+                  <textarea
+                    className="tsp-qeyd"
+                    placeholder={isOwner ? "Qeyd əlavə et..." : "Qeyd yoxdur"}
+                    readOnly={!isOwner}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    onBlur={handleNoteSave}
+                    onKeyDown={handleNoteKeyDown}
+                    rows={2}
+                  />
+                </div>
 
               </div>
 
@@ -4358,15 +4384,18 @@ function TaskSidePanel({
 
             <span
               className={`tsp-star${
-                task.isUrgent
+                task.id && taskFavoriteIds.includes(task.id)
                   ? " aktiv"
                   : ""
               }`}
-              onClick={
-                handleUrgentToggle
+              title={
+                task.id && taskFavoriteIds.includes(task.id)
+                  ? "Favoritlərdən çıxar"
+                  : "Favoritlərə əlavə et"
               }
+              onClick={() => void handleTaskFavoriteToggle()}
             >
-              {task.isUrgent
+              {task.id && taskFavoriteIds.includes(task.id)
                 ? "★"
                 : "☆"}
             </span>
@@ -4813,7 +4842,7 @@ function TaskSidePanel({
 
                 <textarea
                   className="tsp-qeyd"
-                  placeholder="Qeyd əlavə et..."
+                  placeholder={isOwner ? "Qeyd əlavə et..." : "Qeyd yoxdur"} readOnly={!isOwner}
                   value={
                     note
                   }
@@ -4826,6 +4855,7 @@ function TaskSidePanel({
                   onBlur={
                     handleNoteSave
                   }
+                  onKeyDown={handleNoteKeyDown}
                   rows={
                     2
                   }

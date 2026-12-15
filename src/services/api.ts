@@ -434,6 +434,12 @@ export const favoritesAPI = {
   remove: async (userId: string) => request(`/favorites/${userId}`, { method: "DELETE" }),
 };
 
+export const taskFavoritesAPI = {
+  getMine: async (): Promise<string[]> => request("/task-favorites"),
+  add: async (taskId: string) => request(`/task-favorites/${taskId}`, { method: "POST" }),
+  remove: async (taskId: string) => request(`/task-favorites/${taskId}`, { method: "DELETE" }),
+};
+
 export interface UserRankOption {
   id: number;
   name: string;

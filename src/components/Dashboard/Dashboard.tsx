@@ -35,7 +35,7 @@ import NoteDetailModal from "../TaskDetailModal/NoteDetailModal";
 import AnnouncementNotice from "./AnnouncementNotice";
 import { addLog } from "../shared/logHelper";
 import "./Dashboard.css";
-import { tasksAPI, notesAPI, getRoleDisplayName } from "../../services/api";
+import { tasksAPI, taskFavoritesAPI, notesAPI, getRoleDisplayName } from "../../services/api";
 import { appAlert } from "../../services/dialogService";
 
 interface User {
@@ -273,6 +273,7 @@ function Dashboard({
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [myTasks, setMyTasks] = useState<NewTask[]>([]);
   const [sidePanelTask, setSidePanelTask] = useState<NewTask | null>(null);
+  const [favoriteTaskIds, setFavoriteTaskIds] = useState<string[]>([]);
 
   const [completedOpen, setCompletedOpen] = useState(false);
   const [checkingTaskId, setCheckingTaskId] = useState<string | null>(null);
@@ -817,6 +818,30 @@ function Dashboard({
       );
     } else {
       setSidePanelTask(task);
+    }
+  };
+
+  useEffect(() => {
+    taskFavoritesAPI
+      .getMine()
+      .then((ids) => setFavoriteTaskIds((ids || []).map(String)))
+      .catch(() => setFavoriteTaskIds([]));
+  }, [currentUser.login]);
+
+  const toggleTaskFavorite = async (task: NewTask) => {
+    if (!task.id) return;
+    const taskId = task.id;
+    const isFavorite = favoriteTaskIds.includes(taskId);
+    setFavoriteTaskIds((prev) =>
+      isFavorite ? prev.filter((id) => id !== taskId) : [...prev, taskId],
+    );
+    try {
+      if (isFavorite) await taskFavoritesAPI.remove(taskId);
+      else await taskFavoritesAPI.add(taskId);
+    } catch {
+      setFavoriteTaskIds((prev) =>
+        isFavorite ? [...prev, taskId] : prev.filter((id) => id !== taskId),
+      );
     }
   };
 
@@ -2457,42 +2482,22 @@ function Dashboard({
 
                             <span
                               className={`task-star${
-                                task.isUrgent
+                                task.id && favoriteTaskIds.includes(task.id)
                                   ? " aktiv"
                                   : ""
-                              }${
-                                task.creatorLogin !==
-                                currentUser.login
-                                  ? " disabled"
-                                  : ""
                               }`}
-                              onClick={(
-                                e,
-                              ) => {
-                                e.stopPropagation();
-
-                                if (
-                                  task.creatorLogin !==
-                                  currentUser.login
-                                ) {
-                                  return;
-                                }
-
-                                handleUpdateTask(
-                                  {
-                                    ...task,
-                                    isUrgent:
-                                      !task.isUrgent,
-                                  },
-                                );
-                              }}
-                              onDoubleClick={(
-                                e,
-                              ) =>
-                                e.stopPropagation()
+                              title={
+                                task.id && favoriteTaskIds.includes(task.id)
+                                  ? "Favoritlərdən çıxar"
+                                  : "Favoritlərə əlavə et"
                               }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void toggleTaskFavorite(task);
+                              }}
+                              onDoubleClick={(e) => e.stopPropagation()}
                             >
-                              {task.isUrgent
+                              {task.id && favoriteTaskIds.includes(task.id)
                                 ? "★"
                                 : "☆"}
                             </span>
@@ -2667,8 +2672,20 @@ function Dashboard({
                                     "right",
                                   )}
 
-                                  <span className="task-star disabled">
-                                    ☆
+                                  <span
+                                    className={`task-star${task.id && favoriteTaskIds.includes(task.id) ? " aktiv" : ""}`}
+                                    title={
+                                      task.id && favoriteTaskIds.includes(task.id)
+                                        ? "Favoritlərdən çıxar"
+                                        : "Favoritlərə əlavə et"
+                                    }
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void toggleTaskFavorite(task);
+                                    }}
+                                    onDoubleClick={(e) => e.stopPropagation()}
+                                  >
+                                    {task.id && favoriteTaskIds.includes(task.id) ? "★" : "☆"}
                                   </span>
                                 </div>
                               </div>

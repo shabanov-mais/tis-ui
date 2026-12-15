@@ -672,16 +672,18 @@ a.tsp-file-name:hover { text-decoration: underline; }
   font-size: 13px;
   font-family: inherit;
   line-height: 1.5;
-  color: var(--tsp-text);
-  background: var(--tsp-input);
+  color: var(--tsp-text-2);
+  background: var(--tsp-surface-2);
   border: 1px solid var(--tsp-border);
   border-radius: 10px;
   outline: none;
   resize: none;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s, color 0.15s;
 }
-.tsp-qeyd:focus { border-color: var(--tsp-accent); box-shadow: 0 0 0 3px var(--tsp-accent-bg); }
+.tsp-qeyd:focus { border-color: var(--tsp-accent); box-shadow: 0 0 0 3px var(--tsp-accent-bg); background: var(--tsp-input); color: var(--tsp-text); }
 .tsp-qeyd::placeholder { color: var(--tsp-muted); }
+.tsp-qeyd[readonly] { cursor: default; }
+.tsp-qeyd[readonly]:focus { border-color: var(--tsp-border); box-shadow: none; background: var(--tsp-surface-2); color: var(--tsp-text-2); }
 
 .tsp-icraci-qeyd {
   margin: 8px 0 0;
