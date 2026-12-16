@@ -20,9 +20,9 @@ function ThemeToggle() {
 
   return (
     <Switch
-      checked={theme === 'light'}
+      checked={theme === 'dark'}
       onChange={toggleTheme}
-      title={theme === 'dark' ? 'Açıq rejim' : 'Tünd rejim'}
+      title={theme === 'dark' ? 'Tünd rejim' : 'Açıq rejim'}
     />
   )
 }
