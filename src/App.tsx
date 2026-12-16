@@ -6,6 +6,10 @@ import AppDialogHost from './components/shared/AppDialogHost'
 import type { User } from './services/dataService'
 import { getToken, removeToken, authAPI, mapUserDto } from './services/api'
 import { startRealtime, stopRealtime } from './services/realtime'
+import {
+  registerBrowserNotificationServiceWorker,
+  showBrowserNotification,
+} from './services/browserNotifications'
 
 function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
@@ -45,7 +49,20 @@ function App() {
     }
   }, [currentUser])
 
+  // Browser bildirişləri üçün Service Worker-i bir dəfə qeydiyyatdan keçir
+  useEffect(() => {
+    void registerBrowserNotificationServiceWorker()
+  }, [])
+
   const handleLogout = () => {
+    // İcazə əvvəldən verilibsə çıxış təsdiqini Windows toast-ı ilə göstər.
+    // (Yeni icazə sorğusu burada edilmir — o, yalnız ayrıca düymə klikində olur.)
+    void showBrowserNotification({
+      title: 'TİS',
+      body: 'Hesabınızdan çıxdınız.',
+      tag: 'logout',
+      force: true,
+    })
     void stopRealtime()
     removeToken()
     localStorage.removeItem('currentUser')

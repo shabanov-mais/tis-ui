@@ -5,6 +5,10 @@ import {
   LogLevel,
 } from "@microsoft/signalr";
 import { API_URL, getToken } from "./api";
+import {
+  showChatMessageBrowserNotification,
+  showNotificationCreatedBrowserNotification,
+} from "./browserNotifications";
 
 /**
  * SignalR realtime servisi. Tək connection bütün tətbiqə xidmət edir;
@@ -63,6 +67,17 @@ function emit(event: string, payload: unknown) {
       // Bir handler-in xətası digərlərini bloklamamalıdır.
     }
   });
+
+  // Pəncərə arkada olanda Windows toast-ı göstər (icazə verilibsə).
+  try {
+    if (event === "NotificationCreated") {
+      showNotificationCreatedBrowserNotification(payload);
+    } else if (event === "ChatMessageChanged") {
+      showChatMessageBrowserNotification(payload);
+    }
+  } catch {
+    // ignore
+  }
 }
 
 function buildConnection(): HubConnection {

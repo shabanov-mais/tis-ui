@@ -96,7 +96,28 @@
 .notification-panel-header-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.notification-browser-permission {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: #eef2ff;
+  color: #3538cd;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notification-browser-permission:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 
 .notification-clear-all,

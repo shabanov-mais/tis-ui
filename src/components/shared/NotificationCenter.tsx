@@ -1,13 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   FaBell,
+  FaBellSlash,
   FaCheck,
   FaEyeSlash,
   FaTimes,
   FaTrash,
 } from "react-icons/fa";
 import { notificationsAPI } from "../../services/api";
-import { appConfirm } from "../../services/dialogService";
+import { appAlert, appConfirm } from "../../services/dialogService";
+import {
+  getBrowserNotificationPermission,
+  requestBrowserNotificationPermission,
+  showBrowserNotification,
+  type BrowserNotificationPermission,
+} from "../../services/browserNotifications";
 import {
   onRealtimeEvent,
   onRealtimeReconnect,
@@ -39,6 +46,8 @@ function NotificationCenter({ className }: NotificationCenterProps) {
   const [error, setError] = useState("");
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [isClearing, setIsClearing] = useState(false);
+  const [browserPermission, setBrowserPermission] =
+    useState<BrowserNotificationPermission>(() => getBrowserNotificationPermission());
 
   const refreshUnreadCount = useCallback(async () => {
     try {
@@ -200,6 +209,36 @@ function NotificationCenter({ className }: NotificationCenterProps) {
     }
   };
 
+  const handleBrowserNotificationToggle = async () => {
+    // Bu funksiya düymə klikindən çağırıldığı üçün brauzer icazə sorğusunu göstərəcək
+    const permission = await requestBrowserNotificationPermission();
+    setBrowserPermission(permission);
+
+    if (permission === "granted") {
+      await showBrowserNotification({
+        title: "TİS",
+        body: "Windows bildirişləri açıqdır. Yeni bildirişlər burada görünəcək.",
+        tag: "browser-notification-test",
+        force: true,
+      });
+    } else if (permission === "denied") {
+      await appAlert(
+        "Windows bildirişləri bloklanıb. Açmaq üçün brauzerin sayt tənzimləmələrindən bildiriş icazəsini aktiv edin.",
+      );
+    } else if (permission === "unsupported") {
+      await appAlert("Bu brauzer Windows bildirişlərini dəstəkləmir.");
+    }
+  };
+
+  const browserNotificationLabel =
+    browserPermission === "granted"
+      ? "Windows açıqdır"
+      : browserPermission === "denied"
+        ? "Windows bloklanıb"
+        : browserPermission === "unsupported"
+          ? "Dəstəklənmir"
+          : "Windows bildirişi";
+
   const formatCreatedAt = (value: string) => {
     if (!value) return "";
     const date = new Date(value);
@@ -258,7 +297,10 @@ function NotificationCenter({ className }: NotificationCenterProps) {
       <button
         type="button"
         className="notification-bell"
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={() => {
+          setBrowserPermission(getBrowserNotificationPermission());
+          setIsOpen((open) => !open);
+        }}
         aria-label={`Bildirişlər${unreadCount > 0 ? `, ${unreadCount} oxunmamış` : ""}`}
         aria-expanded={isOpen}
         title="Bildirişlər"
@@ -283,6 +325,20 @@ function NotificationCenter({ className }: NotificationCenterProps) {
               <span>{unreadCount} oxunmamış</span>
             </div>
             <div className="notification-panel-header-actions">
+              <button
+                type="button"
+                className="notification-browser-permission"
+                onClick={() => void handleBrowserNotificationToggle()}
+                disabled={browserPermission === "unsupported"}
+                title={
+                  browserPermission === "granted"
+                    ? "Windows bildirişləri açıqdır — klikləyin, test bildirişi göndərilsin"
+                    : "Windows-da toast bildirişləri aç"
+                }
+              >
+                {browserPermission === "denied" ? <FaBellSlash /> : <FaBell />}
+                {browserNotificationLabel}
+              </button>
               <button
                 type="button"
                 className="notification-clear-all"
