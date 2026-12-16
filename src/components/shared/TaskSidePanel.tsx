@@ -3298,9 +3298,7 @@ function TaskSidePanel({
 
             <div className="tsp-header-left">
 
-              <div className="tsp-checkbox">
-                <FaRegCircle className="tsp-check-icon" />
-              </div>
+              <div className="tsp-checkbox" />
 
               {editingName ? (
                 <input
@@ -4032,9 +4030,7 @@ function TaskSidePanel({
 
             <div className="tsp-header-left">
 
-              <div className="tsp-checkbox">
-                <FaRegCircle className="tsp-check-icon" />
-              </div>
+              <div className="tsp-checkbox" />
 
               <h3 className="tsp-name">
                 {
@@ -4456,9 +4452,7 @@ function TaskSidePanel({
               onClick={
                 handleComplete
               }
-            >
-              <FaRegCircle className="tsp-check-icon clickable" />
-            </div>
+            />
 
             {editingName ? (
               <input
