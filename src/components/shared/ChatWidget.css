@@ -559,3 +559,56 @@ body:has(.tsp-overlay) .chat-widget {
 .chat-messages::-webkit-scrollbar-track { background: var(--scrollbar-bg); }
 .chat-user-list::-webkit-scrollbar-thumb,
 .chat-messages::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 2px; }
+
+/* ============================================
+   TEMA DƏYİŞƏNLƏRİ (gündüz / gecə)
+   Qeyd: Dashboard-un açıq rejim dəyişənləri yalnız .dashboard daxilində
+   təyin olunduğu üçün chat (dashboard-dan kənarda render olunur) gündüz
+   rejimində index.css-dəki :root-un tünd dəyərlərini irs tuturdu.
+   Buna görə chat öz dəyişənlərini hər iki rejim üçün ayrıca təyin edir.
+   Dəyərlər Dashboard.css-dəki .dashboard (gündüz) və .dark-mode (gecə)
+   palitrası ilə eynidir.
+   ============================================ */
+.chat-widget,
+.chat-minimized {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f7f8fa;
+  --bg-tertiary: #eef0f3;
+  --bg-hover: #eef0f3;
+  --bg-input: #f7f8fa;
+  --border-primary: #e4e7ec;
+  --text-primary: #242424;
+  --text-secondary: #666666;
+  --text-muted: #8a8a8a;
+  --accent: #5a75c2;
+  --accent-hover: #4d68b5;
+  --accent-bg: rgba(90, 117, 194, 0.1);
+  --accent-bg-hover: rgba(90, 117, 194, 0.18);
+  --accent-border: rgba(90, 117, 194, 0.3);
+  --danger: #d13438;
+  --success: #237b3b;
+  --scrollbar-bg: transparent;
+  --scrollbar-thumb: rgba(0, 0, 0, 0.18);
+}
+
+body.dark-mode .chat-widget,
+body.dark-mode .chat-minimized {
+  --bg-primary: #171717;
+  --bg-secondary: #222222;
+  --bg-tertiary: #282828;
+  --bg-hover: #3d3d3d;
+  --bg-input: #222222;
+  --border-primary: #343434;
+  --text-primary: #f1f1f1;
+  --text-secondary: #b0b0b0;
+  --text-muted: #858585;
+  --accent: #8ea7ed;
+  --accent-hover: #a5aafa;
+  --accent-bg: rgba(142, 167, 237, 0.15);
+  --accent-bg-hover: rgba(142, 167, 237, 0.25);
+  --accent-border: rgba(142, 167, 237, 0.35);
+  --danger: #e58b8b;
+  --success: #6fc99e;
+  --scrollbar-bg: transparent;
+  --scrollbar-thumb: #484848;
+}

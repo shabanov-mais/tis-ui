@@ -2423,7 +2423,7 @@ function TaskSidePanel({
 
                   {m.isDeleted ? (
                     <span className="tsp-msg-deleted">
-                      Bu şərh silinib
+                      Bu mesaj silinib
                     </span>
                   ) : m.file ? (
                     <a
@@ -2510,7 +2510,7 @@ function TaskSidePanel({
           task.comments.length ===
             0 ? (
             <p className="tsp-empty">
-              Hələ commentText yoxdur
+              Hələ mesaj yoxdur
             </p>
           ) : (
             task.comments.map(
@@ -2542,7 +2542,7 @@ function TaskSidePanel({
 
                   {m.isDeleted ? (
                     <span className="tsp-msg-deleted">
-                      Bu şərh silinib
+                      Bu mesaj silinib
                     </span>
                   ) : m.file ? (
                     <a
