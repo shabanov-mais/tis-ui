@@ -3,7 +3,7 @@ const apiHost =
     ? "localhost"
     : window.location.hostname;
 
-const API_URL =
+export const API_URL =
   import.meta.env.VITE_API_URL ||
   `http://${apiHost}:5128/api`;
 

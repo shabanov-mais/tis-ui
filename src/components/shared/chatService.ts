@@ -39,7 +39,7 @@ const request = async (endpoint: string, options: RequestInit = {}) => {
   return res.json()
 }
 
-const mapChatMessage = (dto: any): ChatMessage => ({
+export const mapChatMessage = (dto: any): ChatMessage => ({
   id: (dto.Id || dto.id || '').toString(),
   senderLogin: dto.SenderLogin || dto.senderLogin || '',
   senderName: dto.SenderName || dto.senderName || '',

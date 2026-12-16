@@ -25,10 +25,15 @@ import {
   editMessage,
   getUnreadCount,
   getConversations,
-  heartbeat,
   getOnlineUsers,
+  mapChatMessage,
 } from "./chatService";
 import type { ChatMessage, Conversation } from "./chatService";
+import {
+  onRealtimeEvent,
+  onRealtimeReconnect,
+  type ChatMessageChangedPayload,
+} from "../../services/realtime";
 import { appAlert } from "../../services/dialogService";
 import "./ChatWidget.css";
 
@@ -152,18 +157,8 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
   }, []);
   const msgInputRef = useRef<HTMLInputElement>(null);
 
-  // Heartbeat + online users
-  useEffect(() => {
-    const tick = async () => {
-      try {
-        await heartbeat()
-        setOnlineUsers(await getOnlineUsers())
-      } catch { /* ignore */ }
-    }
-    tick()
-    const interval = setInterval(tick, 30000)
-    return () => clearInterval(interval)
-  }, [currentUser.login]);
+  // Presence artıq hub connection-ı ilə saxlanılır (heartbeat polling-i
+  // aradan qaldırıldı); siyahı PresenceChanged hadisəsi ilə yenilənir.
 
   useEffect(() => {
     usersAPI.getAll().then((data: any[]) => {
@@ -183,7 +178,8 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
     }).catch(() => {});
   }, [currentUser.login]);
 
-  // Poll unread count + conversations + online users every 3s
+  // Realtime: unread sayı + söhbətlər ilkin yükləmədə alınır, sonra
+  // ChatMessageChanged / PresenceChanged hadisələri ilə yenilənir.
   useEffect(() => {
     const update = async () => {
       try {
@@ -194,23 +190,80 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
       } catch { /* ignore */ }
     }
     update()
-    const interval = setInterval(update, 3000)
-    return () => clearInterval(interval)
+
+    const offChat = onRealtimeEvent("ChatMessageChanged", () => {
+      void update()
+    })
+    const offPresence = onRealtimeEvent("PresenceChanged", (logins: string[]) => {
+      if (Array.isArray(logins)) setOnlineUsers(new Set(logins))
+    })
+    const offReconnect = onRealtimeReconnect(() => {
+      void update()
+    })
+
+    return () => {
+      offChat()
+      offPresence()
+      offReconnect()
+    }
   }, [currentUser.login]);
 
-  // Poll messages when chat is open
+  // Mesajlar: ilkin yükləmə REST ilə, yeniləri ChatMessageChanged push-u ilə.
+  // Göndərən tərəf də hadisəni alır (digər cihazlar), ona görə id ilə dedupe vacibdir.
   useEffect(() => {
     if (!selectedUser) return;
+    const partnerLogin = selectedUser.login;
     const update = async () => {
       try {
-        const msgs = await getMessages(currentUser.login, selectedUser.login)
+        const msgs = await getMessages(currentUser.login, partnerLogin)
         setMessages(msgs)
-        await markAsRead(currentUser.login, selectedUser.login)
+        await markAsRead(currentUser.login, partnerLogin)
       } catch { /* ignore */ }
     };
     update();
-    const interval = setInterval(update, 2000);
-    return () => clearInterval(interval);
+
+    const offChat = onRealtimeEvent("ChatMessageChanged", (payload: ChatMessageChangedPayload) => {
+      if (payload.action === "read") {
+        // Müxbir mənim mesajlarımı oxudu
+        if (payload.fromLogin === partnerLogin) {
+          setMessages((prev) =>
+            prev.map((m) => (m.senderLogin === currentUser.login ? { ...m, isRead: true } : m)),
+          );
+        }
+        return;
+      }
+
+      if (!payload.message) return;
+      const incoming = mapChatMessage(payload.message);
+      const belongsToOpenChat =
+        (incoming.senderLogin === partnerLogin && incoming.receiverLogin === currentUser.login) ||
+        (incoming.senderLogin === currentUser.login && incoming.receiverLogin === partnerLogin);
+      if (!belongsToOpenChat) return;
+
+      setMessages((prev) => {
+        const existingIndex = prev.findIndex((m) => m.id === incoming.id);
+        if (existingIndex >= 0) {
+          const next = [...prev];
+          next[existingIndex] = incoming;
+          return next;
+        }
+        return [...prev, incoming];
+      });
+
+      // Açıq söhbətdə gələn mesajı oxunmuş işarələ (polling əvvəllər bunu edirdi)
+      if (incoming.senderLogin === partnerLogin) {
+        void markAsRead(currentUser.login, partnerLogin).catch(() => {});
+      }
+    });
+
+    const offReconnect = onRealtimeReconnect(() => {
+      void update();
+    });
+
+    return () => {
+      offChat();
+      offReconnect();
+    };
   }, [selectedUser, currentUser.login]);
 
   useEffect(() => {

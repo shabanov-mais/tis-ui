@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { FaBullhorn, FaCheck } from 'react-icons/fa'
 import { announcementsAPI } from '../../services/api'
+import { onRealtimeEvent, onRealtimeReconnect } from '../../services/realtime'
 import './AnnouncementNotice.css'
 
 interface User {
@@ -49,8 +50,17 @@ function AnnouncementNotice({ currentUser }: Props) {
 
   useEffect(() => {
     loadAnnouncements()
-    const interval = setInterval(loadAnnouncements, 5000)
-    return () => clearInterval(interval)
+    const offChanged = onRealtimeEvent('AnnouncementChanged', () => {
+      loadAnnouncements()
+    })
+    const offReconnect = onRealtimeReconnect(() => {
+      loadAnnouncements()
+    })
+    return () => {
+      offChanged()
+      offReconnect()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser.login])
 
   const handleMarkAsRead = async () => {

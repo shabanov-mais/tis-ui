@@ -5,6 +5,7 @@ import ChatWidget from './components/shared/ChatWidget'
 import AppDialogHost from './components/shared/AppDialogHost'
 import type { User } from './services/dataService'
 import { getToken, removeToken, authAPI, mapUserDto } from './services/api'
+import { startRealtime, stopRealtime } from './services/realtime'
 
 function App() {
   const [currentUser, setCurrentUser] = useState<User | null>(null)
@@ -35,7 +36,17 @@ function App() {
     setCurrentUser(user)
   }
 
+  // SignalR əlaqəsi yalnız login vəziyyətində açıqdır
+  useEffect(() => {
+    if (currentUser) {
+      void startRealtime()
+    } else {
+      void stopRealtime()
+    }
+  }, [currentUser])
+
   const handleLogout = () => {
+    void stopRealtime()
     removeToken()
     localStorage.removeItem('currentUser')
     setCurrentUser(null)

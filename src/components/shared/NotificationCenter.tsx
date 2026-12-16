@@ -8,6 +8,11 @@ import {
 } from "react-icons/fa";
 import { notificationsAPI } from "../../services/api";
 import { appConfirm } from "../../services/dialogService";
+import {
+  onRealtimeEvent,
+  onRealtimeReconnect,
+  type RealtimeEventName,
+} from "../../services/realtime";
 import "./NotificationCenter.css";
 
 interface NotificationItem {
@@ -71,22 +76,47 @@ function NotificationCenter({ className }: NotificationCenterProps) {
     [unreadOnly],
   );
 
+  const NOTIFICATION_EVENTS: RealtimeEventName[] = [
+    "NotificationCreated",
+    "NotificationUpdated",
+    "NotificationDeleted",
+    "NotificationsCleared",
+  ];
+
   useEffect(() => {
     void refreshUnreadCount();
-    const timer = window.setInterval(() => {
+    const offs = NOTIFICATION_EVENTS.map((event) =>
+      onRealtimeEvent(event, () => {
+        void refreshUnreadCount();
+      }),
+    );
+    const offReconnect = onRealtimeReconnect(() => {
       void refreshUnreadCount();
-    }, 30_000);
-    return () => window.clearInterval(timer);
+    });
+    return () => {
+      offs.forEach((off) => off());
+      offReconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshUnreadCount]);
 
   useEffect(() => {
     if (!isOpen) return;
 
     void loadNotifications();
-    const timer = window.setInterval(() => {
+    const offs = NOTIFICATION_EVENTS.map((event) =>
+      onRealtimeEvent(event, () => {
+        void loadNotifications(false);
+      }),
+    );
+    const offReconnect = onRealtimeReconnect(() => {
       void loadNotifications(false);
-    }, 30_000);
-    return () => window.clearInterval(timer);
+    });
+    return () => {
+      offs.forEach((off) => off());
+      offReconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, loadNotifications]);
 
   const setBusy = (id: string, busy: boolean) => {

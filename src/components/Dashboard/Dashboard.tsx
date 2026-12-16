@@ -42,6 +42,7 @@ import { addLog } from "../shared/logHelper";
 import "./Dashboard.css";
 import { tasksAPI, taskFavoritesAPI, notesAPI, getRoleDisplayName } from "../../services/api";
 import { appAlert } from "../../services/dialogService";
+import { onRealtimeEvent, onRealtimeReconnect } from "../../services/realtime";
 
 interface User {
   login: string;
@@ -592,16 +593,23 @@ function Dashboard({
       .catch(() => setNotes([]));
   }, [currentUser.login]);
 
+  // Realtime: server task dəyişdiyini push edəndə siyahını təzələyirik.
+  // loadMyTasks açıq side panel-in task-ını da server versiyası ilə
+  // yenilədiyi üçün panel artıq polling blokuna ehtiyac duymur.
   useEffect(() => {
-    if (sidePanelTask) return;
+    const offTask = onRealtimeEvent("TaskChanged", () => {
+      void loadMyTasks();
+    });
+    const offReconnect = onRealtimeReconnect(() => {
+      void loadMyTasks();
+    });
 
-    const interval = setInterval(
-      loadMyTasks,
-      8000,
-    );
-
-    return () => clearInterval(interval);
-  }, [!!sidePanelTask]);
+    return () => {
+      offTask();
+      offReconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser.login]);
 
   const handleQuickAddTask = async (
     e: React.KeyboardEvent<HTMLInputElement>,
