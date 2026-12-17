@@ -321,8 +321,16 @@ button { -webkit-tap-highlight-color: transparent; }
   100% { box-shadow: none; outline: 2px solid transparent; }
 }
 .task-item.task-flash {
-  animation: taskFlash 2.5s ease-in-out forwards;
+  /* Task açılana qədər yanıb-sönməyə davam edir (sinif openTask-də silinir) */
+  animation: taskFlash 2.5s ease-in-out infinite;
   outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-item.task-flash {
+    animation: none;
+    outline: 2px solid rgba(99, 179, 237, 0.5);
+  }
 }
 
 /* TASK HEADER */

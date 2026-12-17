@@ -506,17 +506,9 @@ function Dashboard({
   const addFlash = (ids: string[]) => {
     if (ids.length === 0) return;
 
+    // Flash avtomatik sönmür — task açılana qədər qalır
+    // (silinmə openTask-də removeFlash ilə edilir).
     setFlashTaskIds((prev) => new Set([...prev, ...ids]));
-
-    setTimeout(() => {
-      setFlashTaskIds((prev) => {
-        const next = new Set(prev);
-
-        ids.forEach((id) => next.delete(id));
-
-        return next;
-      });
-    }, 3000);
   };
 
   const removeFlash = (id: string) => {
