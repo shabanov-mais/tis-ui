@@ -772,6 +772,7 @@ a.tsp-file-name:hover { text-decoration: underline; }
 }
 .tsp-user-card-sm:hover { background: var(--tsp-surface-2); }
 .tsp-user-card-sm.selected { background: var(--tsp-accent-bg); border-color: var(--tsp-accent-border); }
+.tsp-user-card-sm.observer { background: var(--tsp-surface-2); border-color: var(--tsp-danger); }
 
 .tsp-user-card-sm-avatar {
   width: 34px;
