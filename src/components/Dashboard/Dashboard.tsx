@@ -25,6 +25,7 @@ import {
   FaFileExcel,
   FaImage,
   FaComment,
+  FaRegComment,
 } from "react-icons/fa";
 
 import Sidebar from "../Sidebar/Sidebar";
@@ -1753,9 +1754,13 @@ function Dashboard({
       task.subTasks ||
       [];
 
+    // Qırmızı ikon yalnız oxunmamış mesaj olduqda görünür. Yeni yaradılmış
+    // taskda icraçı hələ taskı görmədiyi üçün unreadByLogins-ə düşür, amma
+    // mesaj olmadığı üçün qırmızı olmamalıdır.
     const hasUnreadMessages =
       Array.isArray(task.unreadByLogins) &&
-      task.unreadByLogins.includes(currentUser.login);
+      task.unreadByLogins.includes(currentUser.login) &&
+      (task.comments ?? []).some((c) => !c.isDeleted);
 
     if (
       part ===
@@ -2026,7 +2031,7 @@ function Dashboard({
           }}
           onDoubleClick={(e) => e.stopPropagation()}
         >
-          <FaComment />
+          {hasUnreadMessages ? <FaComment /> : <FaRegComment />}
         </span>
 
         {task.deadline && (

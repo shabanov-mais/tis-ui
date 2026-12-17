@@ -3527,15 +3527,18 @@ body.dark-mode .global-hamburger-btn:hover {
   align-items: center;
   justify-content: center;
   font-size: 16px;
-  color: #e5252a;
-  opacity: 0.45;
+  /* Adi halda ikon boş (outline) və neytral rəngdədir; qırmızı yalnız
+     .unread halında (yeni mesaj) olur. */
+  color: var(--text-muted);
+  opacity: 0.6;
   cursor: pointer;
   user-select: none;
   transition: opacity 0.15s, color 0.15s;
 }
 
 .task-chat-icon:hover {
-  opacity: 0.8;
+  opacity: 0.9;
+  color: var(--text-secondary);
 }
 
 .task-chat-icon.unread {
