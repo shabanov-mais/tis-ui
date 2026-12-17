@@ -43,7 +43,11 @@ import { addLog } from "../shared/logHelper";
 import "./Dashboard.css";
 import { tasksAPI, taskFavoritesAPI, notesAPI, getRoleDisplayName } from "../../services/api";
 import { appAlert } from "../../services/dialogService";
-import { onRealtimeEvent, onRealtimeReconnect } from "../../services/realtime";
+import {
+  onRealtimeEvent,
+  onRealtimeReconnect,
+  type TaskChangedPayload,
+} from "../../services/realtime";
 
 interface User {
   login: string;
@@ -598,7 +602,18 @@ function Dashboard({
   // loadMyTasks açıq side panel-in task-ını da server versiyası ilə
   // yenilədiyi üçün panel artıq polling blokuna ehtiyac duymur.
   useEffect(() => {
-    const offTask = onRealtimeEvent("TaskChanged", () => {
+    const offTask = onRealtimeEvent("TaskChanged", (payload: TaskChangedPayload) => {
+      // Yeni verilən/yönləndirilən task həmin adamın siyahısında flash etsin.
+      // Yönləndirmədə task artıq siyahıda ola bilər (id köhnədir), ona görə
+      // flash yalnız yeni ID üçün deyil, birbaşa bu hadisə ilə tetiklənir.
+      if (
+        payload?.taskId &&
+        (payload.action === "created" ||
+          payload.action === "assigned" ||
+          payload.action === "delegated")
+      ) {
+        addFlash([payload.taskId]);
+      }
       void loadMyTasks();
     });
     const offReconnect = onRealtimeReconnect(() => {
