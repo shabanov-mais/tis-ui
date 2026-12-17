@@ -1155,11 +1155,11 @@ a.tsp-file-name:hover { text-decoration: underline; }
   transition: background 0.15s, transform 0.12s, box-shadow 0.15s;
 }
 .tsp-icra-header-btn.icra {
-  color: var(--tsp-warning);
-  background: rgba(214, 160, 0, 0.12);
-  border-color: rgba(214, 160, 0, 0.4);
+  color: var(--info, #4da6ff);
+  background: rgba(77, 166, 255, 0.12);
+  border-color: rgba(77, 166, 255, 0.4);
 }
-.tsp-icra-header-btn.icra:hover { background: rgba(214, 160, 0, 0.22); transform: translateY(-1px); }
+.tsp-icra-header-btn.icra:hover { background: rgba(77, 166, 255, 0.22); transform: translateY(-1px); }
 .tsp-icra-header-btn.tamamla {
   color: var(--tsp-success);
   background: rgba(35, 123, 59, 0.12);
