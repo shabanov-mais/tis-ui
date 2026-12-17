@@ -76,6 +76,14 @@ function getMyStatus(task: NewTask, login: string): string {
   return (s as any)?.status || "gozlenir";
 }
 
+// "Namiq Kərimov" → "N.Kərimov" (routing tarixçəsindəki qısa format)
+function formatInitialSurname(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return fullName;
+  const initial = Array.from(parts[0])[0]?.toLocaleUpperCase("az-AZ") ?? "";
+  return `${initial}.${parts[parts.length - 1]}`;
+}
+
 function mapCommentToMessage(
   comment: any,
   fallback: TaskComment,
@@ -199,9 +207,6 @@ function TaskSidePanel({
     useState("");
 
   const [delegationTargetIds, setDelegationTargetIds] =
-    useState<string[]>([]);
-
-  const [delegationObserverIds, setDelegationObserverIds] =
     useState<string[]>([]);
 
   const [delegationSaving, setDelegationSaving] =
@@ -395,6 +400,16 @@ function TaskSidePanel({
     myStatus === "tamamlandi" &&
     task.completionApprovalStatus === "AwaitingApproval" &&
     (!task.completionSubmittedById || task.completionSubmittedById === currentUser.id);
+
+  // Mənim bütün yönləndirmələrimin ünvanları — delegation panelində
+  // seçilmiş kimi qalır, klikləsə həmin şəxs üçün geri götürülür
+  // (sonrakı addımlar buna mane olmur).
+  const routingSteps = task.routingHistory ?? [];
+  const myDelegatedLogins = new Set(
+    routingSteps
+      .filter((s) => s.fromUserId === currentUser.id)
+      .flatMap((s) => s.recipients.map((r) => r.login)),
+  );
 
   /* =========================================================
      ALT TAPŞIRIQ MƏNƏ AİDDİRMİ?
@@ -699,7 +714,9 @@ function TaskSidePanel({
 
       if (
         isDelegationMode &&
-        (!u.id || people.some((person) => person.login === u.login))
+        (!u.id ||
+          (people.some((person) => person.login === u.login) &&
+            !myDelegatedLogins.has(u.login)))
       ) {
         return false;
       }
@@ -895,25 +912,16 @@ function TaskSidePanel({
       });
     };
 
-  // Klik dövrü: seçilməyib → icraçı → nəzarətçi → seçimdən çıxarılır
   const toggleDelegationTarget = (user: User) => {
     const userId = user.id;
     if (!isDelegationMode || !userId) return;
 
     setDelegationError("");
-
-    if (delegationObserverIds.includes(userId)) {
-      setDelegationObserverIds((selected) =>
-        selected.filter((id) => id !== userId),
-      );
-    } else if (delegationTargetIds.includes(userId)) {
-      setDelegationTargetIds((selected) =>
-        selected.filter((id) => id !== userId),
-      );
-      setDelegationObserverIds((selected) => [...selected, userId]);
-    } else {
-      setDelegationTargetIds((selected) => [...selected, userId]);
-    }
+    setDelegationTargetIds((selected) =>
+      selected.includes(userId)
+        ? selected.filter((id) => id !== userId)
+        : [...selected, userId],
+    );
   };
 
   const handleDelegateTask = async () => {
@@ -931,17 +939,54 @@ function TaskSidePanel({
       const delegatedTask = await tasksAPI.delegate(
         task.id,
         delegationTargetIds,
-        delegationObserverIds,
       );
       onUpdateTask(delegatedTask, false, false);
       setDelegationTargetIds([]);
-      setDelegationObserverIds([]);
       setUserSearch("");
     } catch (error) {
       setDelegationError(
         error instanceof Error
           ? error.message
           : "Tapşırıq yönləndirilmədi.",
+      );
+    } finally {
+      setDelegationSaving(false);
+    }
+  };
+
+  const handleWithdrawDelegationForUser = async (user: User) => {
+    if (!user.id || delegationSaving) return;
+
+    setDelegationSaving(true);
+    setDelegationError("");
+    try {
+      const updatedTask = await tasksAPI.withdrawDelegation(task.id, user.id);
+      onUpdateTask(updatedTask, false, false);
+      setDelegationTargetIds([]);
+    } catch (error) {
+      setDelegationError(
+        error instanceof Error
+          ? error.message
+          : "Yönləndirmə geri götürülmədi.",
+      );
+    } finally {
+      setDelegationSaving(false);
+    }
+  };
+
+  // 👤 İcraçılar panelində ada klikləmək nəzarətçiliyi dəyişir
+  const handleToggleObserver = async (person: AssigneeStatus) => {
+    if (!person.id || delegationSaving) return;
+
+    setDelegationSaving(true);
+    try {
+      const updatedTask = await tasksAPI.toggleObserver(task.id, person.id);
+      onUpdateTask(updatedTask, false, false);
+    } catch (error) {
+      void appAlert(
+        error instanceof Error
+          ? error.message
+          : "Nəzarətçi statusu dəyişdirilmədi.",
       );
     } finally {
       setDelegationSaving(false);
@@ -958,8 +1003,6 @@ function TaskSidePanel({
         </div>
         <p className="tsp-delegation-hint">
           Siyahıda səlahiyyətinizə uyğun aşağı vəzifəli şəxslər göstərilir.
-          Klikləyin — icraçı olsun; yenidən klikləyin — nəzarətçi olsun;
-          bir daha klikləyin — seçim silinsin.
         </p>
         <div className="tsp-user-search">
           <FaSearch className="tsp-user-search-icon" />
@@ -982,23 +1025,31 @@ function TaskSidePanel({
               const isSelected = Boolean(
                 user.id && delegationTargetIds.includes(user.id),
               );
-              const isObserver = Boolean(
-                user.id && delegationObserverIds.includes(user.id),
-              );
+              // Mənim yönləndirdiyim şəxs — klikləsə yönləndirmə geri götürülür
+              const isDelegated = myDelegatedLogins.has(user.login);
+              const delegatedPerson = isDelegated
+                ? people.find((p) => p.login === user.login)
+                : undefined;
+              const isDelegatedObserver =
+                isDelegated && Boolean((delegatedPerson as any)?.isObserver);
               const departmentName = getDepartmentName(user.departmentId);
 
               return (
                 <div
                   key={user.login}
-                  className={`tsp-user-card-sm${isSelected ? " selected" : ""}${isObserver ? " observer" : ""}`}
+                  className={`tsp-user-card-sm${isSelected || (isDelegated && !isDelegatedObserver) ? " selected" : ""}${isDelegatedObserver ? " observer" : ""}`}
                   title={
-                    isObserver
-                      ? "Nəzarətçi — çıxartmaq üçün yenidən klikləyin"
-                      : isSelected
-                        ? "İcraçı — nəzarətçi etmək üçün yenidən klikləyin"
+                    isDelegatedObserver
+                      ? "Nəzarətçi — çıxartmaq üçün klikləyin (yönləndirmə geri götürüləcək)"
+                      : isDelegated
+                        ? "İcraçı — çıxartmaq üçün klikləyin (yönləndirmə geri götürüləcək)"
                         : "İcraçı seçmək üçün klikləyin"
                   }
-                  onClick={() => toggleDelegationTarget(user)}
+                  onClick={() =>
+                    isDelegated
+                      ? void handleWithdrawDelegationForUser(user)
+                      : toggleDelegationTarget(user)
+                  }
                 >
                   <div className="tsp-user-card-sm-avatar">
                     {user.fullName.charAt(0).toUpperCase()}
@@ -1025,12 +1076,12 @@ function TaskSidePanel({
                   )}
                   <div
                     className={`tsp-user-card-sm-check${
-                      isSelected || isObserver ? " active" : ""
+                      isSelected || isDelegated ? " active" : ""
                     }`}
                   >
-                    {isObserver ? (
+                    {isDelegatedObserver ? (
                       <span className="tsp-nezaretci-n">N</span>
-                    ) : isSelected ? (
+                    ) : isSelected || isDelegated ? (
                       <FaCheckCircle />
                     ) : (
                       <FaRegCircle />
@@ -1057,10 +1108,9 @@ function TaskSidePanel({
           >
             {delegationSaving
               ? "Yönləndirilir..."
-              : delegationObserverIds.length > 0
-                ? `Yönləndir (${delegationTargetIds.length} icraçı, ${delegationObserverIds.length} nəzarətçi)`
-                : `Yönləndir (${delegationTargetIds.length})`}
+              : `Yönləndir (${delegationTargetIds.length})`}
           </button>
+
         </div>
       </div>
     );
@@ -1869,7 +1919,9 @@ function TaskSidePanel({
                 <div className="tsp-routing-step-header">
                   <div className="tsp-routing-actor">
                     <strong>
-                      {step.fromName || step.fromLogin || "Naməlum göndərən"}
+                      {step.fromName
+                        ? formatInitialSurname(step.fromName)
+                        : step.fromLogin || "Naməlum göndərən"}
                       {step.fromRank ? ` (${step.fromRank})` : ""}
                     </strong>
                   </div>
@@ -1893,7 +1945,7 @@ function TaskSidePanel({
                         {recipient.isInformationOnly
                           ? "Məlumat üçün"
                           : "İcraçı"}
-                        : {recipient.fullName}
+                        : {formatInitialSurname(recipient.fullName)}
                         {recipient.rank ? ` (${recipient.rank})` : ""}
                       </span>
                     </span>
@@ -3721,7 +3773,15 @@ function TaskSidePanel({
                               </span>
                             )}
 
-                            <span className="tsp-icraci-ad">
+                            <span
+                              className="tsp-icraci-ad"
+                              onClick={() => void handleToggleObserver(s)}
+                              title={
+                                (s as any).isObserver
+                                  ? "Nəzarətçilikdən çıxart"
+                                  : "Nəzarətçi təyin et"
+                              }
+                            >
                               {
                                 s.fullName
                               }
@@ -4336,7 +4396,21 @@ function TaskSidePanel({
                             }`}
                           >
 
-                            <span className="tsp-icraci-ad">
+                            {(s as any)
+                              .isObserver && (
+                              <span className="tsp-nezaretci-n">
+                                N
+                              </span>
+                            )}
+                            <span
+                              className="tsp-icraci-ad"
+                              onClick={() => void handleToggleObserver(s)}
+                              title={
+                                (s as any).isObserver
+                                  ? "Nəzarətçilikdən çıxart"
+                                  : "Nəzarətçi təyin et"
+                              }
+                            >
                               {
                                 s.fullName
                               }

@@ -1720,6 +1720,23 @@ function Dashboard({
       _informational?: boolean;
     }[] = [];
     if (task.routingHistory) {
+      // Zəncir göndərəndən başlayır — yaradıcı birbaşa təyin edibsə də
+      // (məs. Karimov → İsmayılov) dashboard-da mənbə görünsün.
+      const firstStep = task.routingHistory[0];
+      if (firstStep?.fromLogin) {
+        const originator = assignedPeople.find(
+          (p) => p.login === firstStep.fromLogin || p.id === firstStep.fromUserId,
+        );
+        chainPeople.push({
+          ...(originator ?? {
+            login: firstStep.fromLogin,
+            fullName: firstStep.fromName || firstStep.fromLogin,
+            id: firstStep.fromUserId,
+          }),
+          _informational: false,
+        });
+      }
+      let recipientCount = 0;
       for (const step of task.routingHistory) {
         for (const recipient of step.recipients) {
           if (recipient.isInformationOnly) continue;
@@ -1735,8 +1752,9 @@ function Dashboard({
           chainPeople.push({
             ...person,
             _informational:
-              currentUser.role === "Admin" && chainPeople.length > 0,
+              currentUser.role === "Admin" && recipientCount > 0,
           });
+          recipientCount++;
         }
       }
     }
@@ -1942,7 +1960,7 @@ function Dashboard({
     }
 
     const MAX_VISIBLE =
-      3;
+      4;
 
     const visible =
       people.slice(
