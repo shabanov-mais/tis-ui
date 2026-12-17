@@ -360,6 +360,18 @@ function TaskSidePanel({
       task,
       currentUser.login,
     );
+
+  // Cari icraçı yalnız ən son təyinatdır; yönləndirmədən sonra əvvəlki
+  // icraçıda "İcraya götür" aktiv olmamalıdır.
+  const currentAssignees =
+    task.currentAssignees?.length
+      ? task.currentAssignees
+      : (task.assignees ?? []).slice(-1);
+  const isCurrentAssignee = currentAssignees.some(
+    (s) => s.login === currentUser.login,
+  );
+  const canTakeIntoExecution =
+    myStatus === "gozlenir" && isCurrentAssignee;
   const canSubmitTaskCompletion =
     !task.isCompleted &&
     ["NotSubmitted", "Returned", "Approved"].includes(
@@ -368,10 +380,12 @@ function TaskSidePanel({
   // Tapşırığı icraya götürmədən ("gozlenir") tamamlamaq olmaz;
   // rəhbər tərəfindən qaytarılmış (Returned) tamamlanma yenidən göndərilə bilər.
   const canMarkTaskComplete =
+    isCurrentAssignee &&
     !task.isCompleted &&
     (myStatus === "icrada" ||
       (myStatus === "tamamlandi" && canSubmitTaskCompletion));
   const canRevertExecution =
+    isCurrentAssignee &&
     myStatus === "icrada" &&
     (task.completionApprovalStatus || "NotSubmitted") === "NotSubmitted";
   const canWithdrawCompletion =
@@ -3347,15 +3361,13 @@ function TaskSidePanel({
 
                 <button
                   className={`tsp-icra-header-btn${
-                    myStatus ===
-                    "gozlenir"
+                    canTakeIntoExecution
                       ? " icra"
                       : " passiv"
                   }`}
                   onClick={() => {
                     if (
-                      myStatus ===
-                      "gozlenir"
+                      canTakeIntoExecution
                     ) {
                       setExecutionModalMode(
                         "icra",
@@ -3375,9 +3387,11 @@ function TaskSidePanel({
                     canMarkTaskComplete ? " tamamla" : " done"
                   }`}
                   title={
-                    myStatus === "gozlenir"
-                      ? "Əvvəlcə tapşırığı icraya götürün"
-                      : undefined
+                    !isCurrentAssignee
+                      ? "Tapşırıq artıq başqa icraçıya yönləndirilib"
+                      : myStatus === "gozlenir"
+                        ? "Əvvəlcə tapşırığı icraya götürün"
+                        : undefined
                   }
                   onClick={() => {
                     if (canMarkTaskComplete) {
@@ -4047,15 +4061,13 @@ function TaskSidePanel({
 
                 <button
                   className={`tsp-icra-header-btn${
-                    myStatus ===
-                    "gozlenir"
+                    canTakeIntoExecution
                       ? " icra"
                       : " passiv"
                   }`}
                   onClick={() => {
                     if (
-                      myStatus ===
-                      "gozlenir"
+                      canTakeIntoExecution
                     ) {
                       setExecutionModalMode(
                         "icra",
@@ -4075,9 +4087,11 @@ function TaskSidePanel({
                     canMarkTaskComplete ? " tamamla" : " done"
                   }`}
                   title={
-                    myStatus === "gozlenir"
-                      ? "Əvvəlcə tapşırığı icraya götürün"
-                      : undefined
+                    !isCurrentAssignee
+                      ? "Tapşırıq artıq başqa icraçıya yönləndirilib"
+                      : myStatus === "gozlenir"
+                        ? "Əvvəlcə tapşırığı icraya götürün"
+                        : undefined
                   }
                   onClick={() => {
                     if (canMarkTaskComplete) {
