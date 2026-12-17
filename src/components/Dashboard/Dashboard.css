@@ -3522,10 +3522,8 @@ body.dark-mode .global-hamburger-btn:hover {
   justify-content: flex-end;
 }
 
-/* Tarix yoxdursa slot yığılır — chat ikonu birbaşa ulduzun yanında dayanır */
-.task-deadline-slot:empty {
-  display: none;
-}
+/* Tarix olmasa belə slot saxlanılır ki, "|" ayırıcısının və ulduzun yeri
+   bütün sətirlərdə stabil qalsın (slot boş qala bilər). */
 
 /* Chat ikonu — icraçı ilə tarix arasındadır, yeri sabitdir */
 .task-chat-icon {

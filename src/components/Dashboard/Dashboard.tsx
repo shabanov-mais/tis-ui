@@ -2041,9 +2041,7 @@ function Dashboard({
           {hasUnreadMessages ? <FaComment /> : <FaRegComment />}
         </span>
 
-        {task.deadline && (
-          <span className="task-meta-divider" aria-hidden="true" />
-        )}
+        <span className="task-meta-divider" aria-hidden="true" />
 
         <span className="task-deadline-slot">
           {task.deadline && (
