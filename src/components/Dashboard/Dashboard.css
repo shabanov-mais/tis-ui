@@ -630,17 +630,10 @@ button { -webkit-tap-highlight-color: transparent; }
   align-items: center;
   gap: 5px;
 
-  /* Artıq sabit şəkildə sıxılmır */
-  flex: 0 1 auto;
+  /* Ad tam görünür — chip sıxılmır, ellipsis yoxdur */
+  flex: 0 0 auto;
 
-  /* Chip daxilində ad üçün sıxılma mümkündür */
   min-width: 0;
-
-  /*
-   * Əvvəl 160px idi.
-   * Bir az genişləndiririk ki, ad daha çox görünsün.
-   */
-  max-width: 180px;
 
   padding: 1px 9px 1px 2px;
 
@@ -679,13 +672,13 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 
 
-/* İCRAÇI ADI */
+/* İCRAÇI ADI — tam ad, soyad görünür */
 .icraci-name {
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
 
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow: visible;
+  text-overflow: clip;
   white-space: nowrap;
 }
 
@@ -860,7 +853,7 @@ button { -webkit-tap-highlight-color: transparent; }
   }
 
   .task-icraci-chip {
-    max-width: 150px;
+    max-width: none;
   }
 }
 
@@ -870,7 +863,7 @@ button { -webkit-tap-highlight-color: transparent; }
   }
 
   .task-icraci-chip {
-    max-width: 130px;
+    max-width: none;
   }
 }
 
@@ -3486,9 +3479,9 @@ body.dark-mode .global-hamburger-btn:hover {
   flex-wrap: nowrap;
   gap: 10px;
   margin-top: 0;
-  max-width: 460px;
+  max-width: 640px;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* İcraçılar — sağa söykənir */
@@ -3498,7 +3491,7 @@ body.dark-mode .global-hamburger-btn:hover {
   justify-content: flex-end;
   gap: 6px;
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .task-current-assignee-label {
