@@ -1138,7 +1138,7 @@ a.tsp-file-name:hover { text-decoration: underline; }
 .tsp-delete-btn:active { transform: scale(0.97); }
 
 /* ---------- İCRA / TAMAMLA DÜYMƏLƏRİ (başlıqda) ---------- */
-.tsp-icra-header-btns { display: flex; align-items: center; gap: 8px; }
+.tsp-icra-header-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
 .tsp-icra-header-btn {
   display: flex;
@@ -1186,6 +1186,13 @@ a.tsp-file-name:hover { text-decoration: underline; }
   border-color: rgba(229, 37, 42, 0.35);
 }
 .tsp-icra-header-btn.revert:hover { background: rgba(229, 37, 42, 0.16); transform: translateY(-1px); }
+.tsp-icra-header-btn.revert-passiv {
+  color: var(--tsp-muted);
+  background: transparent;
+  border-color: var(--tsp-border);
+  opacity: 0.4;
+  cursor: default;
+}
 
 /* ---------- İCRA MODAL ---------- */
 .tsp-icra-modal-overlay {

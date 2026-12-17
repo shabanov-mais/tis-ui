@@ -76,14 +76,6 @@ function getMyStatus(task: NewTask, login: string): string {
   return (s as any)?.status || "gozlenir";
 }
 
-// "Namiq Kərimov" → "N.Kərimov" (routing tarixçəsindəki qısa format)
-function formatInitialSurname(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (parts.length < 2) return fullName;
-  const initial = Array.from(parts[0])[0]?.toLocaleUpperCase("az-AZ") ?? "";
-  return `${initial}.${parts[parts.length - 1]}`;
-}
-
 function mapCommentToMessage(
   comment: any,
   fallback: TaskComment,
@@ -1919,9 +1911,7 @@ function TaskSidePanel({
                 <div className="tsp-routing-step-header">
                   <div className="tsp-routing-actor">
                     <strong>
-                      {step.fromName
-                        ? formatInitialSurname(step.fromName)
-                        : step.fromLogin || "Naməlum göndərən"}
+                      {step.fromName || step.fromLogin || "Naməlum göndərən"}
                       {step.fromRank ? ` (${step.fromRank})` : ""}
                     </strong>
                   </div>
@@ -1945,7 +1935,7 @@ function TaskSidePanel({
                         {recipient.isInformationOnly
                           ? "Məlumat üçün"
                           : "İcraçı"}
-                        : {formatInitialSurname(recipient.fullName)}
+                        : {recipient.fullName}
                         {recipient.rank ? ` (${recipient.rank})` : ""}
                       </span>
                     </span>
@@ -3494,27 +3484,33 @@ function TaskSidePanel({
                   <FaCheckDouble /> Tamamla
                 </button>
 
-                {canRevertExecution && (
-                  <button
-                    type="button"
-                    className="tsp-icra-header-btn revert"
-                    title="İcraya götürməni geri götür"
-                    onClick={() => void handleRevertExecution()}
-                  >
-                    ↩ İcranı geri götür
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className={`tsp-icra-header-btn${canRevertExecution ? " revert" : " revert-passiv"}`}
+                  title={
+                    canRevertExecution
+                      ? "İcraya götürməni geri götür"
+                      : "Yalnız 'icrada' statusunda olan tapşırığın icrası geri götürülə bilər"
+                  }
+                  disabled={!canRevertExecution}
+                  onClick={() => void handleRevertExecution()}
+                >
+                  ↩ İcranı geri götür
+                </button>
 
-                {canWithdrawCompletion && (
-                  <button
-                    type="button"
-                    className="tsp-icra-header-btn revert"
-                    title="Tamamlamanı geri götür"
-                    onClick={() => void handleWithdrawCompletion()}
-                  >
-                    ↩ Tamamlamanı geri götür
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className={`tsp-icra-header-btn${canWithdrawCompletion ? " revert" : " revert-passiv"}`}
+                  title={
+                    canWithdrawCompletion
+                      ? "Tamamlamanı geri götür"
+                      : "Yalnız təsdiq gözləyən tamamlanma geri götürülə bilər"
+                  }
+                  disabled={!canWithdrawCompletion}
+                  onClick={() => void handleWithdrawCompletion()}
+                >
+                  ↩ Tamamlamanı geri götür
+                </button>
 
 
               </div>
@@ -4202,27 +4198,33 @@ function TaskSidePanel({
                   <FaCheckDouble /> Tamamla
                 </button>
 
-                {canRevertExecution && (
-                  <button
-                    type="button"
-                    className="tsp-icra-header-btn revert"
-                    title="İcraya götürməni geri götür"
-                    onClick={() => void handleRevertExecution()}
-                  >
-                    ↩ İcranı geri götür
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className={`tsp-icra-header-btn${canRevertExecution ? " revert" : " revert-passiv"}`}
+                  title={
+                    canRevertExecution
+                      ? "İcraya götürməni geri götür"
+                      : "Yalnız 'icrada' statusunda olan tapşırığın icrası geri götürülə bilər"
+                  }
+                  disabled={!canRevertExecution}
+                  onClick={() => void handleRevertExecution()}
+                >
+                  ↩ İcranı geri götür
+                </button>
 
-                {canWithdrawCompletion && (
-                  <button
-                    type="button"
-                    className="tsp-icra-header-btn revert"
-                    title="Tamamlamanı geri götür"
-                    onClick={() => void handleWithdrawCompletion()}
-                  >
-                    ↩ Tamamlamanı geri götür
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className={`tsp-icra-header-btn${canWithdrawCompletion ? " revert" : " revert-passiv"}`}
+                  title={
+                    canWithdrawCompletion
+                      ? "Tamamlamanı geri götür"
+                      : "Yalnız təsdiq gözləyən tamamlanma geri götürülə bilər"
+                  }
+                  disabled={!canWithdrawCompletion}
+                  onClick={() => void handleWithdrawCompletion()}
+                >
+                  ↩ Tamamlamanı geri götür
+                </button>
 
 
               </div>
