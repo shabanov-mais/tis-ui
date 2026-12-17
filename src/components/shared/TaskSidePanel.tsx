@@ -201,6 +201,9 @@ function TaskSidePanel({
   const [delegationTargetIds, setDelegationTargetIds] =
     useState<string[]>([]);
 
+  const [delegationObserverIds, setDelegationObserverIds] =
+    useState<string[]>([]);
+
   const [delegationSaving, setDelegationSaving] =
     useState(false);
 
@@ -892,16 +895,25 @@ function TaskSidePanel({
       });
     };
 
+  // Klik dövrü: seçilməyib → icraçı → nəzarətçi → seçimdən çıxarılır
   const toggleDelegationTarget = (user: User) => {
     const userId = user.id;
     if (!isDelegationMode || !userId) return;
 
     setDelegationError("");
-    setDelegationTargetIds((selected) =>
-      selected.includes(userId)
-        ? selected.filter((id) => id !== userId)
-        : [...selected, userId],
-    );
+
+    if (delegationObserverIds.includes(userId)) {
+      setDelegationObserverIds((selected) =>
+        selected.filter((id) => id !== userId),
+      );
+    } else if (delegationTargetIds.includes(userId)) {
+      setDelegationTargetIds((selected) =>
+        selected.filter((id) => id !== userId),
+      );
+      setDelegationObserverIds((selected) => [...selected, userId]);
+    } else {
+      setDelegationTargetIds((selected) => [...selected, userId]);
+    }
   };
 
   const handleDelegateTask = async () => {
@@ -919,9 +931,11 @@ function TaskSidePanel({
       const delegatedTask = await tasksAPI.delegate(
         task.id,
         delegationTargetIds,
+        delegationObserverIds,
       );
       onUpdateTask(delegatedTask, false, false);
       setDelegationTargetIds([]);
+      setDelegationObserverIds([]);
       setUserSearch("");
     } catch (error) {
       setDelegationError(
@@ -944,6 +958,8 @@ function TaskSidePanel({
         </div>
         <p className="tsp-delegation-hint">
           Siyahıda səlahiyyətinizə uyğun aşağı vəzifəli şəxslər göstərilir.
+          Klikləyin — icraçı olsun; yenidən klikləyin — nəzarətçi olsun;
+          bir daha klikləyin — seçim silinsin.
         </p>
         <div className="tsp-user-search">
           <FaSearch className="tsp-user-search-icon" />
@@ -966,12 +982,22 @@ function TaskSidePanel({
               const isSelected = Boolean(
                 user.id && delegationTargetIds.includes(user.id),
               );
+              const isObserver = Boolean(
+                user.id && delegationObserverIds.includes(user.id),
+              );
               const departmentName = getDepartmentName(user.departmentId);
 
               return (
                 <div
                   key={user.login}
-                  className={`tsp-user-card-sm${isSelected ? " selected" : ""}`}
+                  className={`tsp-user-card-sm${isSelected ? " selected" : ""}${isObserver ? " observer" : ""}`}
+                  title={
+                    isObserver
+                      ? "Nəzarətçi — çıxartmaq üçün yenidən klikləyin"
+                      : isSelected
+                        ? "İcraçı — nəzarətçi etmək üçün yenidən klikləyin"
+                        : "İcraçı seçmək üçün klikləyin"
+                  }
                   onClick={() => toggleDelegationTarget(user)}
                 >
                   <div className="tsp-user-card-sm-avatar">
@@ -999,10 +1025,16 @@ function TaskSidePanel({
                   )}
                   <div
                     className={`tsp-user-card-sm-check${
-                      isSelected ? " active" : ""
+                      isSelected || isObserver ? " active" : ""
                     }`}
                   >
-                    {isSelected ? <FaCheckCircle /> : <FaRegCircle />}
+                    {isObserver ? (
+                      <span className="tsp-nezaretci-n">N</span>
+                    ) : isSelected ? (
+                      <FaCheckCircle />
+                    ) : (
+                      <FaRegCircle />
+                    )}
                   </div>
                 </div>
               );
@@ -1025,7 +1057,9 @@ function TaskSidePanel({
           >
             {delegationSaving
               ? "Yönləndirilir..."
-              : `Yönləndir (${delegationTargetIds.length})`}
+              : delegationObserverIds.length > 0
+                ? `Yönləndir (${delegationTargetIds.length} icraçı, ${delegationObserverIds.length} nəzarətçi)`
+                : `Yönləndir (${delegationTargetIds.length})`}
           </button>
         </div>
       </div>

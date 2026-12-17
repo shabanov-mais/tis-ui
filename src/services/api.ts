@@ -514,11 +514,11 @@ export const tasksAPI = {
     });
     return result ? mapTaskDto(result) : null;
   },
-  delegate: async (id: string, assigneeIds: string[]) => {
+  delegate: async (id: string, assigneeIds: string[], observerIds: string[] = []) => {
     requireTaskGuid(id);
     const result = await request(`/tasks/${id}/delegate`, {
       method: "POST",
-      body: JSON.stringify({ AssigneeIds: assigneeIds }),
+      body: JSON.stringify({ AssigneeIds: assigneeIds, ObserverIds: observerIds }),
     });
     return mapTaskDto(result);
   },
