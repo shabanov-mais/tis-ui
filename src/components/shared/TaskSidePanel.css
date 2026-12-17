@@ -1166,13 +1166,6 @@ a.tsp-file-name:hover { text-decoration: underline; }
   border-color: rgba(35, 123, 59, 0.4);
 }
 .tsp-icra-header-btn.tamamla:hover { background: rgba(35, 123, 59, 0.22); transform: translateY(-1px); }
-.tsp-icra-header-btn.done {
-  color: var(--tsp-success);
-  background: rgba(35, 123, 59, 0.08);
-  border-color: rgba(35, 123, 59, 0.25);
-  opacity: 0.65;
-  cursor: default;
-}
 .tsp-icra-header-btn.passiv {
   color: var(--tsp-muted);
   background: transparent;

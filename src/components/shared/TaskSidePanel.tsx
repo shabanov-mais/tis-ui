@@ -3460,7 +3460,7 @@ function TaskSidePanel({
 
                 <button
                   className={`tsp-icra-header-btn${
-                    canMarkTaskComplete ? " tamamla" : " done"
+                    canMarkTaskComplete ? " tamamla" : " passiv"
                   }`}
                   title={
                     !isCurrentAssignee
@@ -4174,7 +4174,7 @@ function TaskSidePanel({
 
                 <button
                   className={`tsp-icra-header-btn${
-                    canMarkTaskComplete ? " tamamla" : " done"
+                    canMarkTaskComplete ? " tamamla" : " passiv"
                   }`}
                   title={
                     !isCurrentAssignee
