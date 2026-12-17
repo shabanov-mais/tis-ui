@@ -28,6 +28,7 @@ import {
   FaReply,
   FaArrowRight,
   FaStar,
+  FaRegStar,
 } from "react-icons/fa";
 import type {
   NewTask,
@@ -979,7 +980,7 @@ function TaskSidePanel({
                       title={user.id && favoriteIds.includes(user.id) ? "Favoritlərdən çıxar" : "Favoritlərə əlavə et"}
                       onClick={(e) => { e.stopPropagation(); void toggleFavorite(user); }}
                     >
-                      <FaStar />
+                      {user.id && favoriteIds.includes(user.id) ? <FaStar /> : <FaRegStar />}
                     </button>
                   )}
                   <div
@@ -3945,7 +3946,7 @@ function TaskSidePanel({
                                   title={u.id && favoriteIds.includes(u.id) ? "Favoritlərdən çıxar" : "Favoritlərə əlavə et"}
                                   onClick={(e) => { e.stopPropagation(); void toggleFavorite(u); }}
                                 >
-                                  <FaStar />
+                                  {u.id && favoriteIds.includes(u.id) ? <FaStar /> : <FaRegStar />}
                                 </button>
                               )}
 
@@ -5082,7 +5083,7 @@ function TaskSidePanel({
                                 title={u.id && favoriteIds.includes(u.id) ? "Favoritlərdən çıxar" : "Favoritlərə əlavə et"}
                                 onClick={(e) => { e.stopPropagation(); void toggleFavorite(u); }}
                               >
-                                <FaStar />
+                                {u.id && favoriteIds.includes(u.id) ? <FaStar /> : <FaRegStar />}
                               </button>
                             )}
 
