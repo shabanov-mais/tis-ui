@@ -522,6 +522,21 @@ export const tasksAPI = {
     });
     return mapTaskDto(result);
   },
+  withdrawDelegation: async (id: string, userId?: string) => {
+    requireTaskGuid(id);
+    const result = await request(`/tasks/${id}/delegate/withdraw`, {
+      method: "POST",
+      body: JSON.stringify({ UserId: userId ?? null }),
+    });
+    return mapTaskDto(result);
+  },
+  toggleObserver: async (id: string, userId: string) => {
+    requireTaskGuid(id);
+    const result = await request(`/tasks/${id}/assignees/${userId}/toggle-observer`, {
+      method: "POST",
+    });
+    return mapTaskDto(result);
+  },
   delete: async (id: string) => request(`/tasks/${id}`, { method: "DELETE" }),
   complete: async (id: string, value = true) =>
     request(`/tasks/${id}/complete`, {
