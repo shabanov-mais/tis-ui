@@ -23,6 +23,7 @@ import StatsCards from "../shared/StatsCards";
 import PerformancePanel from "../shared/PerformancePanel";
 import AnnouncementPanel from "../shared/AnnouncementPanel";
 import { addLog } from "../shared/logHelper";
+import { appConfirm } from "../../services/dialogService";
 import RankSelect from "../shared/RankSelect";
 
 interface Props {
@@ -160,6 +161,13 @@ function DepartmentAdminPanel({ currentUser, onLogout, onGoToDashboard, embedded
   const handleDeleteUser = async (login: string) => {
     const targetUser = users.find(u => u.login === login);
     if (!targetUser?.id) return;
+    if (
+      !(await appConfirm(
+        `"${targetUser.fullName}" (${targetUser.login}) istifadəçisini silmək istədiyinizdən əminsiniz? Bu əməliyyat geri qaytarılmır.`,
+      ))
+    ) {
+      return;
+    }
     try {
       await usersAPI.delete(targetUser.id);
       addLog('user_deleted', currentUser.fullName, currentUser.login, `"${targetUser.fullName}" istifadəçisini sildi`);

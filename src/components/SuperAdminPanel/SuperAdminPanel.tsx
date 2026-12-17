@@ -33,6 +33,7 @@ import PerformancePanel from "../shared/PerformancePanel";
 import AnnouncementPanel from "../shared/AnnouncementPanel";
 import ActivityLog from "../shared/ActivityLog";
 import { addLog } from "../shared/logHelper";
+import { appConfirm } from "../../services/dialogService";
 import RankSelect from "../shared/RankSelect";
 
 interface SuperAdminPanelProps {
@@ -348,6 +349,13 @@ function SuperAdminPanel({ currentUser, onLogout, embedded = false, activePage: 
   const handleDeleteUser = async (login: string) => {
     const targetUser = users.find((u) => u.login === login);
     if (!targetUser?.id) return;
+    if (
+      !(await appConfirm(
+        `"${targetUser.fullName}" (${targetUser.login}) istifadəçisini silmək istədiyinizdən əminsiniz? Bu əməliyyat geri qaytarılmır.`,
+      ))
+    ) {
+      return;
+    }
     try {
       await usersAPI.delete(targetUser.id);
       addLog(
