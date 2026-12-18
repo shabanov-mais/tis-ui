@@ -1755,12 +1755,13 @@ function Dashboard({
             fullName: firstStep.fromName || firstStep.fromLogin,
             id: firstStep.fromUserId,
           }),
-          // Müəssisə rəhbərinin “Tamamla” rəngi yaşıl olduğundan,
-          // routing zəncirində onun çıxış/chip-i də yaşıl göstərilir.
+          // Namiq/Müəssisə rəhbəri yalnız taskın tamamlanma statusu təsdiqlənib
+          // və task tamamlanmışdırsa yaşıl "Tamamlandı" rəngində görünür.
           status:
-            firstStep.fromRole === "Admin" || firstStep.fromRole === "Müəssisə rəhbəri"
+            task.isCompleted &&
+            task.completionApprovalStatus === "Approved"
               ? "tamamlandi"
-              : originator?.status,
+              : (originator?.status || "gozlenir"),
           _informational: false,
         });
       }
