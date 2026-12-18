@@ -361,8 +361,8 @@ function TaskSidePanel({
       currentUser.login,
     );
 
-  // Cari icraçı yalnız ən son təyinatdır; yönləndirmədən sonra əvvəlki
-  // icraçıda "İcraya götür" aktiv olmamalıdır.
+  // Yönləndirmə heç kimin statusunu dəyişmir: hər icraçı öz statusu ilə
+  // qalır (yönləndirən də, yeni icraçı da cari sayılır).
   const currentAssignees =
     task.currentAssignees?.length
       ? task.currentAssignees
