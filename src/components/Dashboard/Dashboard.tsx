@@ -317,7 +317,9 @@ function Dashboard({
   const prevTaskIdsRef = useRef<Set<string>>(new Set());
 
   const [isInlineAdd, setIsInlineAdd] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    return typeof window !== "undefined" && window.innerWidth < 960;
+  });
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     return localStorage.getItem("tis_dark_mode") === "true";
@@ -327,6 +329,17 @@ function Dashboard({
     localStorage.setItem("tis_dark_mode", String(darkMode));
     document.body.classList.toggle("dark-mode", darkMode);
   }, [darkMode]);
+
+  // Narrow/split widths: keep the sidebar in compact rail mode so the main
+  // workspace isn't squeezed by the persistent 260 px column. Desktop (>960 px)
+  // keeps the full sidebar; the expand-edge button still allows manual opening.
+  useEffect(() => {
+    const handleResize = () => {
+      setIsSidebarCollapsed(window.innerWidth < 960);
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const [customBackground, setCustomBackground] = useState(
     () => localStorage.getItem(CUSTOM_BG_KEY) || "",
@@ -3631,6 +3644,7 @@ function Dashboard({
           onDeleteTask={
             handleDeleteTask
           }
+          sidebarCollapsed={isSidebarCollapsed}
         />
       )}
 
