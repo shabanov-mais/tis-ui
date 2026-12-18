@@ -544,20 +544,26 @@ function Dashboard({
         return assignedToMe || createdByMe || isObserver;
       });
 
+      // Eyni task id siyahıda təkrarlanmasın.
+      const dedupedMine = mine.filter(
+        (task, index, arr) =>
+          arr.findIndex((t) => t.id === task.id) === index,
+      );
+
       const isFirstLoad =
         prevTaskIdsRef.current.size === 0;
 
-      const newIds = mine
+      const newIds = dedupedMine
         .filter(
           (t) => !prevTaskIdsRef.current.has(t.id),
         )
         .map((t) => t.id);
 
       prevTaskIdsRef.current = new Set(
-        mine.map((t) => t.id),
+        dedupedMine.map((t) => t.id),
       );
 
-      setMyTasks(mine);
+      setMyTasks(dedupedMine);
 
       if (!isFirstLoad && newIds.length > 0) {
         addFlash(newIds);
@@ -573,7 +579,7 @@ function Dashboard({
       setSidePanelTask((current) => {
         if (!current) return current;
 
-        const fresh = mine.find(
+        const fresh = dedupedMine.find(
           (t) => t.id === current.id,
         );
 
@@ -646,10 +652,11 @@ function Dashboard({
         const finalTask =
           await tasksAPI.create(newTask);
 
-        setMyTasks((prev) => [
-          ...prev,
-          finalTask,
-        ]);
+        setMyTasks((prev) =>
+          prev.some((t) => t.id === finalTask.id)
+            ? prev.map((t) => (t.id === finalTask.id ? finalTask : t))
+            : [...prev, finalTask],
+        );
 
         prevTaskIdsRef.current.add(
           finalTask.id,
@@ -683,10 +690,11 @@ function Dashboard({
       const finalTask =
         await tasksAPI.create(task);
 
-      setMyTasks((prev) => [
-        ...prev,
-        finalTask,
-      ]);
+      setMyTasks((prev) =>
+        prev.some((t) => t.id === finalTask.id)
+          ? prev.map((t) => (t.id === finalTask.id ? finalTask : t))
+          : [...prev, finalTask],
+      );
 
       prevTaskIdsRef.current.add(
         finalTask.id,
