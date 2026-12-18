@@ -1755,6 +1755,12 @@ function Dashboard({
             fullName: firstStep.fromName || firstStep.fromLogin,
             id: firstStep.fromUserId,
           }),
+          // Müəssisə rəhbərinin “Tamamla” rəngi yaşıl olduğundan,
+          // routing zəncirində onun çıxış/chip-i də yaşıl göstərilir.
+          status:
+            firstStep.fromRole === "Admin" || firstStep.fromRole === "Müəssisə rəhbəri"
+              ? "tamamlandi"
+              : originator?.status,
           _informational: false,
         });
       }
