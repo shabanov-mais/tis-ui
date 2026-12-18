@@ -198,6 +198,8 @@ const mapTaskAssigneeDto = (a: any) => ({
   fullName: a.FullName || a.fullName || "",
   position: a.Position || a.position || undefined,
   rank: a.Rank || a.rank || undefined,
+  rankHierarchyOrder:
+    a.RankHierarchyOrder ?? a.rankHierarchyOrder ?? undefined,
   isCompleted: (a.Status || a.status) === "Completed",
   status: mapTaskItemStatus(a.Status || a.status),
   isObserver: a.isObserver ?? a.IsObserver ?? false,
