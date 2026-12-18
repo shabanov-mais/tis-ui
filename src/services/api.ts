@@ -104,7 +104,8 @@ type DelegationUser = {
   departmentId?: string;
   rank?: string;
   isMilitaryRank?: boolean;
-  rankHierarchyOrder?: number;
+  rankHierarchyOrder?: number | null;
+  fullName?: string;
 };
 
 const administrativeRank: Record<string, number> = {
@@ -165,6 +166,21 @@ export const canDelegateTaskTo = (
 
   return false;
 };
+
+// Yönləndirmə siyahısı rütbə üzrə yuxarıdan aşağıya: HierarchyOrder azalan
+// (Ordu generalı 18 → ... → Mayor 12 → ... → Əsgər 0). Rütbəsiz ən altda.
+export const compareUsersByRank = (
+  a: { rankHierarchyOrder?: number | null; fullName?: string },
+  b: { rankHierarchyOrder?: number | null; fullName?: string },
+): number => {
+  const ao = a.rankHierarchyOrder ?? -1;
+  const bo = b.rankHierarchyOrder ?? -1;
+  if (ao !== bo) return bo - ao;
+  return (a.fullName ?? "").localeCompare(b.fullName ?? "", "az-AZ");
+};
+
+export const sortUsersByRank = <T extends DelegationUser>(users: T[]): T[] =>
+  [...users].sort(compareUsersByRank);
 
 // TASK STATUS MAPPER
 const mapTaskItemStatus = (
