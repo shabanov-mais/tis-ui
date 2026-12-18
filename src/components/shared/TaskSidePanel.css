@@ -796,10 +796,26 @@ a.tsp-file-name:hover { text-decoration: underline; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 11px; color: var(--tsp-muted);
 }
-.tsp-user-card-sm-check { flex-shrink: 0; font-size: 17px; color: var(--tsp-muted); transition: color 0.15s; }
+.tsp-user-card-sm-check {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--tsp-muted);
+  font-size: 16px;
+  line-height: 1;
+  transition: color 0.15s;
+}
+.tsp-user-card-sm-check svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
 .tsp-user-card-sm-check.active { color: var(--tsp-accent); }
 .tsp-user-fav-btn {
-  flex-shrink: 0;
+  flex: 0 0 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -809,9 +825,15 @@ a.tsp-file-name:hover { text-decoration: underline; }
   border: none;
   background: transparent;
   color: var(--tsp-muted);
-  font-size: 13px;
+  font-size: 16px;
+  line-height: 1;
   cursor: pointer;
   transition: color 0.15s;
+}
+.tsp-user-fav-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
 }
 .tsp-user-fav-btn:hover { color: #eab308; }
 .tsp-user-fav-btn.active { color: #eab308; }
