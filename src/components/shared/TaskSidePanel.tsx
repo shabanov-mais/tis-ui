@@ -377,10 +377,9 @@ function TaskSidePanel({
     ["NotSubmitted", "Returned", "Approved"].includes(
       task.completionApprovalStatus || "NotSubmitted",
     );
-  // n.karimov (müəssisə rəhbəri) tapşırığı dərhal, sualsız və
+  // Müəssisə rəhbəri (Admin rolu) tapşırığı dərhal, sualsız və
   // icraya götürmə validasiyası olmadan tamamlaya bilir.
-  const isDirectCompleter =
-    currentUser.login?.toLowerCase() === "n.karimov";
+  const isDirectCompleter = currentUser.role === "Admin";
   // Tapşırığı icraya götürmədən ("gozlenir") tamamlamaq olmaz;
   // rəhbər tərəfindən qaytarılmış (Returned) tamamlanma yenidən göndərilə bilər.
   const canMarkTaskComplete =
@@ -824,7 +823,7 @@ function TaskSidePanel({
      TAMAMLA
      ========================================================= */
 
-  // n.karimov üçün birbaşa tamamlama: modal sualı və status
+  // Müəssisə rəhbəri üçün birbaşa tamamlama: modal sualı və status
   // validasiyaları yoxdur — bir kliklə tamamlanır.
   const handleDirectComplete = async () => {
     if (!isDirectCompleter || task.isCompleted) return;
