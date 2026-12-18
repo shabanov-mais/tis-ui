@@ -63,6 +63,7 @@ interface TaskSidePanelProps {
     persistToApi?: boolean,
   ) => void;
   onDeleteTask: (taskId: string) => void;
+  sidebarCollapsed?: boolean;
 }
 
 function getMyStatus(task: NewTask, login: string): string {
@@ -164,6 +165,7 @@ function TaskSidePanel({
   onClose,
   onUpdateTask,
   onDeleteTask,
+  sidebarCollapsed = false,
 }: TaskSidePanelProps) {
   const [editingName, setEditingName] =
     useState(false);
@@ -1886,6 +1888,10 @@ function TaskSidePanel({
       sub.reviewerId === currentUser.id);
 
   const renderRoutingHistory = () => {
+    // Split/narrow view: routing history takes up vertical space that's better
+    // used for the task content; hide it when the sidebar is collapsed.
+    if (sidebarCollapsed) return null;
+
     const history = task.routingHistory?.length
       ? task.routingHistory
       : people.length > 0
