@@ -3110,6 +3110,7 @@ function TaskSidePanel({
 
               <h3
                 className="tsp-name"
+                title={task.title}
                 style={{
                   textDecoration:
                     "line-through",
@@ -3435,6 +3436,7 @@ function TaskSidePanel({
               {editingName ? (
                 <input
                   className="tsp-name-input"
+                  title={task.title}
                   value={
                     taskName
                   }
@@ -3462,7 +3464,7 @@ function TaskSidePanel({
                       true,
                     )
                   }
-                  title="Klikləyib adı dəyişin"
+                  title={task.title}
                 >
                   {
                     task.title
@@ -4178,7 +4180,7 @@ function TaskSidePanel({
 
               <div className="tsp-checkbox" />
 
-              <h3 className="tsp-name">
+              <h3 className="tsp-name" title={task.title}>
                 {
                   task.title
                 }
@@ -4613,17 +4615,18 @@ function TaskSidePanel({
 
           <div className="tsp-header-left">
 
-            <div
-              className="tsp-checkbox"
-              onClick={
-                handleComplete
-              }
-              title={isDirectCompleter ? "Dərhal tamamla" : undefined}
-            />
+              <div
+                className="tsp-checkbox"
+                onClick={
+                  handleComplete
+                }
+                title={isDirectCompleter ? "Dərhal tamamla" : undefined}
+              />
 
-            {editingName ? (
-              <input
-                className="tsp-name-input"
+              {editingName ? (
+                <input
+                  className="tsp-name-input"
+                  title={task.title}
                 value={
                   taskName
                 }
@@ -4644,15 +4647,15 @@ function TaskSidePanel({
                 autoFocus
               />
             ) : (
-              <h3
-                className="tsp-name"
-                onClick={() =>
-                  setEditingName(
-                    true,
-                  )
-                }
-                title="Klikləyib adı dəyişin"
-              >
+                <h3
+                  className="tsp-name"
+                  onClick={() =>
+                    setEditingName(
+                      true,
+                    )
+                  }
+                  title={task.title}
+                >
                 {
                   task.title
                 }
