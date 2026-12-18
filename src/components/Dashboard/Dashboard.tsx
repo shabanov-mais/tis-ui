@@ -266,9 +266,8 @@ function Dashboard({
   currentUser,
   onLogout,
 }: DashboardProps) {
-  // n.karimov (müəssisə rəhbəri) tapşırığı dərhal tamamlayır — sual/validasiya yoxdur.
-  const isDirectCompleter =
-    currentUser.login?.toLowerCase() === "n.karimov";
+  // Müəssisə rəhbəri (Admin rolu) tapşırığı dərhal tamamlayır — sual/validasiya yoxdur.
+  const isDirectCompleter = currentUser.role === "Admin";
 
   const [activePage, setActivePage] = useState<
     | "tasks"
