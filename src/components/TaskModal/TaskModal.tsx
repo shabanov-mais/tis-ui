@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { FaTimes, FaCloudUploadAlt, FaTrash, FaCalendarAlt } from 'react-icons/fa'
-import { usersAPI, mapUserDto, canDelegateTaskTo, getRoleDisplayName } from '../../services/api'
+import { usersAPI, mapUserDto, canDelegateTaskTo, getRoleDisplayName, sortUsersByRank } from '../../services/api'
 import './TaskModal.css'
 
 interface User {
@@ -157,7 +157,7 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
             canDelegateTaskTo(assigner, u)
           )
         })
-        setUsers(others)
+        setUsers(sortUsersByRank(others))
       }).catch(() => setUsers([]))
       setTitle('')
       setNote('')

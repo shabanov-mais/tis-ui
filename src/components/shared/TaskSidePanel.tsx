@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
   canDelegateTaskTo,
+  sortUsersByRank,
   usersAPI,
   favoritesAPI,
   taskFavoritesAPI,
@@ -726,11 +727,14 @@ function TaskSidePanel({
       return isDirectForViewer(u) || isFavoriteUser(u) || people.some((person) => person.login === u.login);
     });
 
-    if (userSearch.trim()) return filtered;
+    // Rütbə üzrə yuxarıdan aşağıya (HierarchyOrder azalan)
+    const byRank = sortUsersByRank(filtered);
+
+    if (userSearch.trim()) return byRank;
 
     return [
-      ...filtered.filter(isFavoriteUser),
-      ...filtered.filter((u) => !isFavoriteUser(u)),
+      ...byRank.filter(isFavoriteUser),
+      ...byRank.filter((u) => !isFavoriteUser(u)),
     ];
   })();
 
