@@ -1301,19 +1301,7 @@ function TaskSidePanel({
         await tasksAPI.updateStatus(task.id, backendStatus as any);
         if (nextStatus === "tamamlandi") {
           const submittedTask = await tasksAPI.submitCompletion(task.id);
-          onUpdateTask({
-            ...task,
-            assignees: updatedAssignees,
-            currentAssignees: nextCurrentAssignee ? [nextCurrentAssignee] : task.currentAssignees,
-            files: updatedFiles,
-            comments: [...(task.comments || []), statusMsg],
-            completionApprovalStatus: submittedTask.completionApprovalStatus,
-            completionSubmittedById: submittedTask.completionSubmittedById,
-            completionSubmittedAt: submittedTask.completionSubmittedAt,
-            completionReviewerId: submittedTask.completionReviewerId,
-            completionReviewedById: submittedTask.completionReviewedById,
-            completionReviewedAt: submittedTask.completionReviewedAt,
-          });
+          onUpdateTask(submittedTask, false, false);
         }
       } catch (error) {
         void appAlert(error instanceof Error ? error.message : "Tapşırıq təsdiqə göndərilmədi.");
@@ -3176,7 +3164,7 @@ function TaskSidePanel({
                             className={`tsp-icraci status-${
                               (s as any)
                                 .status ||
-                              "tamamlandi"
+                              "gozlenir"
                             }`}
                           >
                             <span className="tsp-icraci-ad">
