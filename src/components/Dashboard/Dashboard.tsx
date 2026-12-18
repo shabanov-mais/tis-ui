@@ -266,6 +266,10 @@ function Dashboard({
   currentUser,
   onLogout,
 }: DashboardProps) {
+  // n.karimov (müəssisə rəhbəri) tapşırığı dərhal tamamlayır — sual/validasiya yoxdur.
+  const isDirectCompleter =
+    currentUser.login?.toLowerCase() === "n.karimov";
+
   const [activePage, setActivePage] = useState<
     | "tasks"
     | "notes"
@@ -995,12 +999,20 @@ function Dashboard({
     task: NewTask,
   ) => {
     e.stopPropagation();
-    if (task.creatorLogin !== currentUser.login || task.isCompleted) return;
+    if (
+      (!isDirectCompleter && task.creatorLogin !== currentUser.login) ||
+      task.isCompleted
+    )
+      return;
 
     const hasExecutors = (task.assignees || []).some(
       (assignee) => !assignee.isInformational,
     );
-    if (hasExecutors && task.completionApprovalStatus !== "AwaitingApproval") {
+    if (
+      !isDirectCompleter &&
+      hasExecutors &&
+      task.completionApprovalStatus !== "AwaitingApproval"
+    ) {
       void appAlert("\u0130cra\u00e7\u0131 tamamlanman\u0131 t\u0259sdiq\u0259 g\u00f6nd\u0259rm\u0259lidir.");
       return;
     }
@@ -1008,7 +1020,10 @@ function Dashboard({
     setCheckingTaskId(task.id);
     try {
       let updatedTask: NewTask;
-      if (hasExecutors) {
+      if (isDirectCompleter) {
+        await tasksAPI.complete(task.id, true);
+        updatedTask = await tasksAPI.getById(task.id);
+      } else if (hasExecutors) {
         updatedTask = await tasksAPI.reviewCompletion(task.id, true);
       } else {
         await tasksAPI.complete(task.id, true);
@@ -2617,8 +2632,8 @@ function Dashboard({
                             ) : (
                               <FaRegCircle
                                 className={`checkbox-icon${
-                                  task.creatorLogin ===
-                                  currentUser.login
+                                  isDirectCompleter ||
+                                  task.creatorLogin === currentUser.login
                                     ? " clickable-check"
                                     : ""
                                 }`}
