@@ -88,6 +88,7 @@ export interface TaskRoutingHistoryStep {
   fromLogin?: string
   fromPosition?: string
   fromRank?: string
+  fromRole?: string
   assignedAt: string
   recipients: {
     userId: string

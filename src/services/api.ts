@@ -233,6 +233,7 @@ export const mapTaskDto = (dto: any) => ({
     fromLogin: step.FromLogin || step.fromLogin || undefined,
     fromPosition: step.FromPosition || step.fromPosition || undefined,
     fromRank: step.FromRank || step.fromRank || undefined,
+    fromRole: step.FromRole || step.fromRole || undefined,
     assignedAt: step.AssignedAt || step.assignedAt || "",
     recipients: (step.Recipients || step.recipients || []).map(
       (recipient: any) => ({
