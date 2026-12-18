@@ -1912,6 +1912,9 @@ function TaskSidePanel({
               login: person.login,
               position: person.position,
               rank: person.rank,
+              rankHierarchyOrder: (
+                person as { rankHierarchyOrder?: number }
+              ).rankHierarchyOrder,
               isInformationOnly: Boolean(person.isInformational),
             })),
           }]
@@ -1924,7 +1927,8 @@ function TaskSidePanel({
           <span>Yönləndirmə tarixçəsi</span>
         </div>
         <div className="tsp-routing-list">
-          {[...history].reverse().map((step, index) => {
+          {/* Addımlar xronoloji: yuxarıdan aşağıya zəncir (rütbə azalan) */}
+          {history.map((step, index) => {
             const assignedAtLabel = formatApiDateTime(step.assignedAt);
 
             return (
@@ -1947,7 +1951,26 @@ function TaskSidePanel({
                 </div>
                 <div className="tsp-routing-recipients">
                   <FaArrowRight className="tsp-routing-arrow" aria-hidden="true" />
-                  {step.recipients.map((recipient) => (
+                  {[...step.recipients]
+                    .sort((ra, rb) => {
+                      const oa =
+                        ra.rankHierarchyOrder ??
+                        candidateUsers.find(
+                          (u) => u.login === ra.login,
+                        )?.rankHierarchyOrder ??
+                        -1;
+                      const ob =
+                        rb.rankHierarchyOrder ??
+                        candidateUsers.find(
+                          (u) => u.login === rb.login,
+                        )?.rankHierarchyOrder ??
+                        -1;
+                      return (
+                        ob - oa ||
+                        ra.fullName.localeCompare(rb.fullName, "az-AZ")
+                      );
+                    })
+                    .map((recipient) => (
                     <span
                       className={`tsp-routing-recipient${
                         recipient.isInformationOnly ? " information" : ""

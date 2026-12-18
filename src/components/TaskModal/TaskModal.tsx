@@ -94,6 +94,7 @@ export interface TaskRoutingHistoryStep {
     login: string
     position?: string
     rank?: string
+    rankHierarchyOrder?: number
     isInformationOnly: boolean
   }[]
 }

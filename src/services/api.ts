@@ -243,6 +243,10 @@ export const mapTaskDto = (dto: any) => ({
         login: recipient.Login || recipient.login || "",
         position: recipient.Position || recipient.position || undefined,
         rank: recipient.Rank || recipient.rank || undefined,
+        rankHierarchyOrder:
+          recipient.RankHierarchyOrder ??
+          recipient.rankHierarchyOrder ??
+          undefined,
         isInformationOnly:
           recipient.IsInformationOnly ??
           recipient.isInformationOnly ??
