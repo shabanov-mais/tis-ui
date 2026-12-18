@@ -34,6 +34,7 @@ export interface AssigneeStatus {
   infoAcknowledgedAt?: string
   position?: string
   rank?: string
+  rankHierarchyOrder?: number
 }
 
 export interface FileData {
