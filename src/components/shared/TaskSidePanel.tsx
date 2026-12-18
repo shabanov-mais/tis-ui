@@ -377,13 +377,18 @@ function TaskSidePanel({
     ["NotSubmitted", "Returned", "Approved"].includes(
       task.completionApprovalStatus || "NotSubmitted",
     );
+  // n.karimov (müəssisə rəhbəri) tapşırığı dərhal, sualsız və
+  // icraya götürmə validasiyası olmadan tamamlaya bilir.
+  const isDirectCompleter =
+    currentUser.login?.toLowerCase() === "n.karimov";
   // Tapşırığı icraya götürmədən ("gozlenir") tamamlamaq olmaz;
   // rəhbər tərəfindən qaytarılmış (Returned) tamamlanma yenidən göndərilə bilər.
   const canMarkTaskComplete =
-    isCurrentAssignee &&
     !task.isCompleted &&
-    (myStatus === "icrada" ||
-      (myStatus === "tamamlandi" && canSubmitTaskCompletion));
+    (isDirectCompleter ||
+      (isCurrentAssignee &&
+        (myStatus === "icrada" ||
+          (myStatus === "tamamlandi" && canSubmitTaskCompletion))));
   const canRevertExecution =
     isCurrentAssignee &&
     myStatus === "icrada" &&
@@ -819,8 +824,24 @@ function TaskSidePanel({
      TAMAMLA
      ========================================================= */
 
+  // n.karimov üçün birbaşa tamamlama: modal sualı və status
+  // validasiyaları yoxdur — bir kliklə tamamlanır.
+  const handleDirectComplete = async () => {
+    if (!isDirectCompleter || task.isCompleted) return;
+    try {
+      await tasksAPI.complete(task.id, true);
+      onUpdateTask(await tasksAPI.getById(task.id));
+    } catch (error) {
+      void appAlert(error instanceof Error ? error.message : "Tapşırıq tamamlanmadı.");
+    }
+  };
+
   const handleComplete =
     async () => {
+      if (isDirectCompleter) {
+        await handleDirectComplete();
+        return;
+      }
       if (isOwner || !isAssignee || task.completionApprovalStatus === "AwaitingApproval" || task.completionApprovalStatus === "Approved")
         return;
       try {
@@ -3463,22 +3484,22 @@ function TaskSidePanel({
                     canMarkTaskComplete ? " tamamla" : " passiv"
                   }`}
                   title={
-                    !isCurrentAssignee
-                      ? "Tapşırıq artıq başqa icraçıya yönləndirilib"
-                      : myStatus === "gozlenir"
-                        ? "Əvvəlcə tapşırığı icraya götürün"
-                        : undefined
+                    isDirectCompleter
+                      ? "Dərhal tamamla"
+                      : !isCurrentAssignee
+                        ? "Tapşırıq artıq başqa icraçıya yönləndirilib"
+                        : myStatus === "gozlenir"
+                          ? "Əvvəlcə tapşırığı icraya götürün"
+                          : undefined
                   }
                   onClick={() => {
-                    if (canMarkTaskComplete) {
-                      setExecutionModalMode(
-                        "tamamla",
-                      );
-
-                      setIsExecutionModalOpen(
-                        true,
-                      );
+                    if (!canMarkTaskComplete) return;
+                    if (isDirectCompleter) {
+                      void handleDirectComplete();
+                      return;
                     }
+                    setExecutionModalMode("tamamla");
+                    setIsExecutionModalOpen(true);
                   }}
                 >
                   <FaCheckDouble /> Tamamla
@@ -4177,22 +4198,22 @@ function TaskSidePanel({
                     canMarkTaskComplete ? " tamamla" : " passiv"
                   }`}
                   title={
-                    !isCurrentAssignee
-                      ? "Tapşırıq artıq başqa icraçıya yönləndirilib"
-                      : myStatus === "gozlenir"
-                        ? "Əvvəlcə tapşırığı icraya götürün"
-                        : undefined
+                    isDirectCompleter
+                      ? "Dərhal tamamla"
+                      : !isCurrentAssignee
+                        ? "Tapşırıq artıq başqa icraçıya yönləndirilib"
+                        : myStatus === "gozlenir"
+                          ? "Əvvəlcə tapşırığı icraya götürün"
+                          : undefined
                   }
                   onClick={() => {
-                    if (canMarkTaskComplete) {
-                      setExecutionModalMode(
-                        "tamamla",
-                      );
-
-                      setIsExecutionModalOpen(
-                        true,
-                      );
+                    if (!canMarkTaskComplete) return;
+                    if (isDirectCompleter) {
+                      void handleDirectComplete();
+                      return;
                     }
+                    setExecutionModalMode("tamamla");
+                    setIsExecutionModalOpen(true);
                   }}
                 >
                   <FaCheckDouble /> Tamamla
@@ -4577,6 +4598,7 @@ function TaskSidePanel({
               onClick={
                 handleComplete
               }
+              title={isDirectCompleter ? "Dərhal tamamla" : undefined}
             />
 
             {editingName ? (
@@ -4620,6 +4642,18 @@ function TaskSidePanel({
           </div>
 
           <div className="tsp-header-right">
+
+            {isDirectCompleter && (
+              <button
+                type="button"
+                className={`tsp-icra-header-btn${canMarkTaskComplete ? " tamamla" : " passiv"}`}
+                title="Dərhal tamamla"
+                disabled={!canMarkTaskComplete}
+                onClick={() => void handleDirectComplete()}
+              >
+                <FaCheckDouble /> Tamamla
+              </button>
+            )}
 
             <span
               className={`tsp-star${
