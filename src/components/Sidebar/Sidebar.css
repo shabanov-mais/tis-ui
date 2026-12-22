@@ -12,8 +12,8 @@
   min-width: var(--sidebar-width);
   height: 100vh;
 
-  background: #f3f3f3;
-  border-right: 1px solid #e3e3e3;
+  background: #f3f2f1;
+  border-right: 1px solid #edebe9;
 
   display: flex;
   flex-direction: column;
@@ -42,7 +42,7 @@
   justify-content: center;
   padding: 16px;
   gap: 12px;
-  border-bottom: 1px solid #e3e3e3;
+  border-bottom: 1px solid #edebe9;
   height: 76px;
   min-height: 76px;
   flex-shrink: 0;
@@ -64,7 +64,7 @@
 }
 
 .sidebar-hamburger:hover {
-  background: #e3e3e3;
+  background: #edebe9;
 }
 
 .sidebar-logo {
@@ -94,7 +94,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px;
+  padding: 24px 16px 16px;
   min-height: 76px;
 }
 
@@ -124,7 +124,7 @@
 .sidebar-user-name {
   font-size: 14px;
   font-weight: 600;
-  color: #242424;
+  color: #323130;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -132,8 +132,19 @@
 
 .sidebar-user-rol {
   font-size: 12px;
-  color: #707070;
+  color: #605e5c;
   white-space: nowrap;
+}
+
+/* Yığılmış halda profil şəkli tam mərkəzdədir, tapşırıqlar iconu yuxarıdan başlayır */
+.sidebar.collapsed .sidebar-account {
+  justify-content: center;
+  padding: 24px 0 6px;
+  min-height: 0;
+}
+
+.sidebar.collapsed .sidebar-nav {
+  padding-top: 0;
 }
 
 /* ---------- NAVIQASIYA ---------- */
@@ -161,7 +172,7 @@
 .sidebar-nav-item {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 
   min-height: 40px;
   padding: 0 12px;
@@ -182,11 +193,11 @@
 }
 
 .sidebar-nav-item:hover {
-  background: #e8e8e8;
+  background: #edebe9;
 }
 
 .sidebar-nav-item.aktiv {
-  background: #dcdcdc;
+  background: #e1dfdd;
   font-weight: 600;
 }
 
@@ -220,7 +231,7 @@
   gap: 4px;
 
   padding: 10px 12px;
-  border-top: 1px solid #d6d6d6;
+  border-top: 1px solid #edebe9;
 }
 
 .sidebar.collapsed .sidebar-footer {
@@ -250,7 +261,7 @@
 }
 
 .sidebar-icon-btn:hover {
-  background: #e3e3e3;
+  background: #edebe9;
 }
 
 .sidebar-icon-btn.danger {
@@ -380,7 +391,7 @@ body.dark-mode .sidebar-icon-btn.danger:hover {
 
   background: #ffffff;
   color: #5a75c2;
-  border: 1px solid #e3e3e3;
+  border: 1px solid #edebe9;
   border-radius: 50%;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
 
@@ -415,4 +426,13 @@ body.dark-mode .sidebar-expand-edge:hover {
   background: #8ea7ed;
   color: #1b1b1b;
   border-color: #8ea7ed;
+}
+
+/* Profil şəkli ilk task sətri ilə eyni səviyyədən başlayır */
+.sidebar .sidebar-account {
+  padding-top: 24px;
+}
+
+.sidebar.collapsed .sidebar-account {
+  padding-top: 24px;
 }

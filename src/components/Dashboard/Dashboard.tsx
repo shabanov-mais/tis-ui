@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useRef, Fragment } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   FaPlus,
@@ -9,7 +9,7 @@ import {
   FaCircle,
   FaSearch,
   FaEllipsisV,
-  FaHome,
+  FaTasks,
   FaPrint,
   FaSortAmountDown,
   FaEnvelope,
@@ -262,6 +262,141 @@ const formatDate = (d: Date) => {
   return `${dd}.${mm}.${d.getFullYear()}`;
 };
 
+// İcraçı zənciri — sığan qədər tam ad yanaşı, artıqları +N (ölçüyə görə dinamik)
+function TaskPeopleChain({
+  people,
+  showChain,
+}: {
+  people: any[];
+  showChain: boolean;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [available, setAvailable] = useState<number | null>(null);
+  const [unitWidths, setUnitWidths] = useState<number[]>([]);
+  const [badgeWidth, setBadgeWidth] = useState(36);
+  const peopleKey = people
+    .map(
+      (s) =>
+        `${s.login}:${s.status || ""}:${s._gapBefore ? 1 : 0}:${s._informational ? 1 : 0}:${s._isOriginator ? 1 : 0}:${s.isObserver ? 1 : 0}`,
+    )
+    .join("|");
+
+  useEffect(() => {
+    const el = measureRef.current;
+    if (!el) return;
+    setUnitWidths(
+      Array.from(el.querySelectorAll("[data-unit]")).map(
+        (n) => (n as HTMLElement).offsetWidth,
+      ),
+    );
+    const badge = el.querySelector("[data-badge]") as HTMLElement | null;
+    if (badge) setBadgeWidth(badge.offsetWidth);
+  }, [peopleKey]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    setAvailable(el.clientWidth);
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (typeof w === "number") setAvailable(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const visibleCount = (() => {
+    if (
+      available === null ||
+      available === 0 ||
+      unitWidths.length !== people.length ||
+      people.length === 0
+    ) {
+      return people.length;
+    }
+    const GAP = 6;
+    let used = 0;
+    let count = 0;
+    for (let i = 0; i < people.length; i++) {
+      const unit = unitWidths[i] + (i > 0 ? GAP : 0);
+      const reserveBadge = i < people.length - 1 ? GAP + badgeWidth : 0;
+      if (count >= 1 && used + unit + reserveBadge > available) break;
+      used += unit;
+      count++;
+    }
+    return count;
+  })();
+
+  const renderArrow = (s: any) =>
+    s._gapBefore ? (
+      <svg
+        className="icraci-chain-arrow long-arrow"
+        viewBox="0 0 40 14"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <line x1="1" y1="7" x2="37" y2="7" />
+        <polyline points="32,2.5 37.5,7 32,11.5" />
+      </svg>
+    ) : (
+      <svg
+        className="icraci-chain-arrow short-arrow"
+        viewBox="0 0 18 14"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <line x1="1" y1="7" x2="15" y2="7" />
+        <polyline points="11,2.5 15.5,7 11,11.5" />
+      </svg>
+    );
+
+  const renderChip = (s: any) => (
+    <span
+      className={`task-icraci-chip status-${
+        s.status || "gozlenir"
+      }${s._informational ? " informational" : ""}${s._isOriginator ? " originator" : ""}`}
+      title={`${s.fullName}${
+        s._informational ? " (informativ)" : ""
+      }${s.isObserver ? " (nəzarətçi)" : ""}`}
+    >
+      <span className="icraci-name">{s.fullName}</span>
+      {s.isObserver && <span className="nezaretci-n">N</span>}
+    </span>
+  );
+
+  const renderUnit = (s: any, i: number) => (
+    <span className="people-unit" key={s.login} data-unit>
+      {showChain && i > 0 && renderArrow(s)}
+      {renderChip(s)}
+    </span>
+  );
+
+  return (
+    <div
+      className="task-people"
+      title="Hazırda icra edənlər"
+      ref={containerRef}
+    >
+      {people.slice(0, visibleCount).map(renderUnit)}
+      {visibleCount < people.length && (
+        <span
+          className="icraci-more"
+          title={people.slice(visibleCount).map((s) => s.fullName).join(", ")}
+        >
+          +{people.length - visibleCount}
+        </span>
+      )}
+      <div className="people-measure" ref={measureRef} aria-hidden="true">
+        {people.map(renderUnit)}
+        <span className="icraci-more" data-badge>
+          +{Math.max(people.length - 1, 1)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function Dashboard({
   currentUser,
   onLogout,
@@ -317,9 +452,7 @@ function Dashboard({
   const prevTaskIdsRef = useRef<Set<string>>(new Set());
 
   const [isInlineAdd, setIsInlineAdd] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
-    return typeof window !== "undefined" && window.innerWidth < 960;
-  });
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     return localStorage.getItem("tis_dark_mode") === "true";
@@ -330,12 +463,15 @@ function Dashboard({
     document.body.classList.toggle("dark-mode", darkMode);
   }, [darkMode]);
 
-  // Narrow/split widths: keep the sidebar in compact rail mode so the main
-  // workspace isn't squeezed by the persistent 260 px column. Desktop (>960 px)
-  // keeps the full sidebar; the expand-edge button still allows manual opening.
+  // Sidebar starts collapsed by default. Narrow widths (<960 px) also force
+  // the compact rail so the main workspace isn't squeezed by the 260 px
+  // column; on wider screens resize must not override the user's manual
+  // choice (the expand-edge button still toggles it freely).
   useEffect(() => {
     const handleResize = () => {
-      setIsSidebarCollapsed(window.innerWidth < 960);
+      if (window.innerWidth < 960) {
+        setIsSidebarCollapsed(true);
+      }
     };
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
@@ -568,7 +704,9 @@ function Dashboard({
 
       const newIds = dedupedMine
         .filter(
-          (t) => !prevTaskIdsRef.current.has(t.id),
+          (t) =>
+            !prevTaskIdsRef.current.has(t.id) &&
+            t.creatorLogin !== currentUser.login,
         )
         .map((t) => t.id);
 
@@ -674,8 +812,6 @@ function Dashboard({
         prevTaskIdsRef.current.add(
           finalTask.id,
         );
-
-        addFlash([finalTask.id]);
       } catch (error) {
         void appAlert(
           error instanceof Error
@@ -712,8 +848,6 @@ function Dashboard({
       prevTaskIdsRef.current.add(
         finalTask.id,
       );
-
-      addFlash([finalTask.id]);
     } catch (error) {
       void appAlert(
         error instanceof Error
@@ -1019,6 +1153,10 @@ function Dashboard({
     task: NewTask,
   ) => {
     e.stopPropagation();
+    // Tapşırığı yaradan öz tapşırığını Admin kimi birbaşa təsdiqləyir —
+    // icraçının tamamlanmanı təsdiqə göndərməsini gözləməyə ehtiyac yoxdur.
+    const canDirectComplete =
+      isDirectCompleter || task.creatorLogin === currentUser.login;
     if (
       (!isDirectCompleter && task.creatorLogin !== currentUser.login) ||
       task.isCompleted
@@ -1029,7 +1167,7 @@ function Dashboard({
       (assignee) => !assignee.isInformational,
     );
     if (
-      !isDirectCompleter &&
+      !canDirectComplete &&
       hasExecutors &&
       task.completionApprovalStatus !== "AwaitingApproval"
     ) {
@@ -1040,7 +1178,7 @@ function Dashboard({
     setCheckingTaskId(task.id);
     try {
       let updatedTask: NewTask;
-      if (isDirectCompleter) {
+      if (canDirectComplete) {
         await tasksAPI.complete(task.id, true);
         updatedTask = await tasksAPI.getById(task.id);
       } else if (hasExecutors) {
@@ -1070,16 +1208,44 @@ function Dashboard({
     }
   };
 
+  // ✓/× işarələri yaradana və tamamlanmanı təhvil verənin birbaşa
+  // göndərəninə görünür. Yaradıcının öz hüququ saxlanılır; lakin
+  // istifadəçi tapşırığı yaradıcısından doğrudan aldıqda və sonra
+  // başqa şəxse yönləndirsə, o yönləndiricinin təyin etdiyi şəxsin
+  // tamamlanmasını rədyar etmək hüququnu yoxdur (məs. N.Kərimov
+  // → C.Allahverdiyev → Q.Ismayilova zincərində C.Allahverdiyev-də
+  // ✓/× görünməməlidir).
+  const isDirectRecipientOfCreator = (task: NewTask) =>
+    (task.routingHistory ?? []).some(
+      (step) =>
+        step.fromLogin?.toLowerCase() === task.creatorLogin?.toLowerCase() &&
+        step.recipients.some(
+          (r) => r.login?.toLowerCase() === currentUser.login?.toLowerCase(),
+        ),
+    );
+
+  const canReviewTaskCompletion = (task: NewTask) => {
+    if (task.completionApprovalStatus !== "AwaitingApproval") return false;
+    if (task.creatorLogin === currentUser.login) return true;
+    const submittedById = task.completionSubmittedById;
+    if (!submittedById) return false;
+    if (isDirectRecipientOfCreator(task)) return false;
+    return (task.routingHistory ?? []).some(
+      (step) =>
+        step.fromLogin === currentUser.login &&
+        step.recipients.some(
+          (r) => r.userId?.toLowerCase() === submittedById.toLowerCase(),
+        ),
+    );
+  };
+
   const handleTaskCompletionReview = async (
     e: React.MouseEvent,
     task: NewTask,
     approve: boolean,
   ) => {
     e.stopPropagation();
-    if (
-      task.creatorLogin !== currentUser.login ||
-      task.completionApprovalStatus !== "AwaitingApproval"
-    ) return;
+    if (!canReviewTaskCompletion(task)) return;
 
     setCheckingTaskId(task.id);
     try {
@@ -1408,6 +1574,18 @@ function Dashboard({
       );
     };
 
+  // Favorit tapşırıqlar həmişə ən üstdə göstərilir; seçilmiş sıralama
+  // yalnız favoritlər və qalan tapşırıqlar qrupu daxilində tətbiq olunur.
+  const isFavoriteTask = (task: NewTask) =>
+    Boolean(task.id && favoriteTaskIds.includes(task.id));
+
+  const pinFavoritesFirst = (
+    sorted: NewTask[],
+  ): NewTask[] => [
+    ...sorted.filter(isFavoriteTask),
+    ...sorted.filter((task) => !isFavoriteTask(task)),
+  ];
+
   const sortTasks =
     (
       list: NewTask[],
@@ -1416,10 +1594,12 @@ function Dashboard({
         sortBy ===
         "default"
       ) {
-        return [
-          ...list,
-        ].sort(
-          defaultSort,
+        return pinFavoritesFirst(
+          [
+            ...list,
+          ].sort(
+            defaultSort,
+          ),
         );
       }
 
@@ -1486,7 +1666,7 @@ function Dashboard({
         );
       }
 
-      return copy;
+      return pinFavoritesFirst(copy);
     };
 
   const matchesTaskSearch = (
@@ -1753,6 +1933,8 @@ function Dashboard({
       id?: string;
       isObserver?: boolean;
       _informational?: boolean;
+      _gapBefore?: boolean;
+      _isOriginator?: boolean;
     }[] = [];
     if (task.routingHistory) {
       // Zəncir göndərəndən başlayır — yaradıcı birbaşa təyin edibsə də
@@ -1768,14 +1950,14 @@ function Dashboard({
             fullName: firstStep.fromName || firstStep.fromLogin,
             id: firstStep.fromUserId,
           }),
-          // Namiq/Müəssisə rəhbəri yalnız taskın tamamlanma statusu təsdiqlənib
-          // və task tamamlanmışdırsa yaşıl "Tamamlandı" rəngində görünür.
+          // Tapşırığı ilk verən (originator) həmişə sadəcə boz rəngdə görünür.
           status:
             task.isCompleted &&
             task.completionApprovalStatus === "Approved"
               ? "tamamlandi"
               : (originator?.status || "gozlenir"),
           _informational: false,
+          _isOriginator: true,
         });
       }
       let recipientCount = 0;
@@ -1802,7 +1984,30 @@ function Dashboard({
     }
     const showChain = chainPeople.length > 1;
 
-    const people: any[] = showChain
+    // İstifadəçi özünü zəncirdə görmür (birbaşa verilən taskda da).
+    // Özündən sonrakı adama ötürən varsa, boşluq uzun SVG oxla göstərilir.
+    {
+      const filtered: typeof chainPeople = [];
+      let prevHiddenSelf = false;
+      for (let i = 0; i < chainPeople.length; i++) {
+        const person = chainPeople[i];
+        const hideSelf = person.login === currentUser.login;
+        if (!hideSelf) {
+          if (prevHiddenSelf) person._gapBefore = true;
+          filtered.push(person);
+        }
+        prevHiddenSelf = hideSelf;
+      }
+      chainPeople.splice(0, chainPeople.length, ...filtered);
+    }
+
+    // Tapşırığı ilk verən öz verdiyi tasklarda zəncirin əvvəlində özünü görmür.
+    if (chainPeople[0]?.login === currentUser.login) {
+      chainPeople.shift();
+    }
+
+
+    let people: any[] = showChain
       ? chainPeople
       : lastRouteRecipient
         ? [
@@ -2001,92 +2206,9 @@ function Dashboard({
       }
     }
 
-    const MAX_VISIBLE =
-      4;
-
-    const visible =
-      people.slice(
-        0,
-        MAX_VISIBLE,
-      );
-
-    const hidden =
-      people.slice(
-        MAX_VISIBLE,
-      );
-
     return (
       <div className="task-meta">
-        <div
-          className="task-people"
-          title="Hazırda icra edənlər"
-        >
-          {visible.map(
-            (s, chipIndex) => (
-              <Fragment key={s.login}>
-                {showChain && chipIndex > 0 && (
-                  <span className="icraci-chain-arrow">→</span>
-                )}
-                <span
-                  className={`task-icraci-chip status-${
-                    s.status ||
-                    "gozlenir"
-                  }${s._informational ? " informational" : ""}`}
-                  title={`${s.fullName}${
-                    s._informational
-                      ? " (informativ)"
-                      : ""
-                  }${
-                    s.isObserver
-                      ? " (nəzarətçi)"
-                      : ""
-                  }`}
-                >
-                  <span className="icraci-avatar">
-                    {(
-                      s.fullName ||
-                      "?"
-                    )
-                      .charAt(
-                        0,
-                      )
-                      .toUpperCase()}
-                  </span>
-
-                  <span className="icraci-name">
-                    {s.fullName}
-                  </span>
-
-                  {s.isObserver && (
-                    <span className="nezaretci-n">
-                      N
-                    </span>
-                  )}
-                </span>
-              </Fragment>
-            ),
-          )}
-
-          {hidden.length >
-            0 && (
-            <span
-              className="icraci-more"
-              title={hidden
-                .map(
-                  (s) =>
-                    s.fullName,
-                )
-                .join(
-                  ", ",
-                )}
-            >
-              +
-              {
-                hidden.length
-              }
-            </span>
-          )}
-        </div>
+        <TaskPeopleChain people={people} showChain={showChain} />
 
         <span
           className={`task-chat-icon${hasUnreadMessages ? " unread" : ""}`}
@@ -2267,7 +2389,7 @@ function Dashboard({
             <div className="baslig-sira">
               <div className="page-title-area">
                 <h2 className="page-title-with-icon">
-                  <FaHome className="page-title-icon" />
+                  <FaTasks className="page-title-icon" />
                   <span>
                     Tapşırıqlar
                   </span>
@@ -2566,10 +2688,8 @@ function Dashboard({
                             ? " checking"
                             : ""
                         }${
-                          task.isUrgent
-                            ? " tecili"
-                            : ""
-                        }${
+                          task.creatorLogin !==
+                            currentUser.login &&
                           flashTaskIds.has(
                             task.id,
                           )
@@ -2607,16 +2727,12 @@ function Dashboard({
                         <div className="task-header">
                           <div
                             className={`checkbox-wrapper${
-                              task.creatorLogin === currentUser.login &&
-                              task.completionApprovalStatus === "AwaitingApproval"
+                              canReviewTaskCompletion(task)
                                 ? " approval-hover"
                                 : ""
                             }`}
                             onClick={(e) => {
-                              if (
-                                task.creatorLogin === currentUser.login &&
-                                task.completionApprovalStatus === "AwaitingApproval"
-                              ) {
+                              if (canReviewTaskCompletion(task)) {
                                 e.stopPropagation();
                                 return;
                               }
@@ -2631,8 +2747,7 @@ function Dashboard({
                             {checkingTaskId ===
                             task.id ? (
                               <FaCheckCircle className="checkbox-icon checking-anim" />
-                            ) : task.creatorLogin === currentUser.login &&
-                              task.completionApprovalStatus === "AwaitingApproval" ? (
+                            ) : canReviewTaskCompletion(task) ? (
                               <>
                                 <FaRegCircle className="checkbox-icon clickable-check" />
                                 <div className="task-approval-hover-actions">
@@ -3643,6 +3758,32 @@ function Dashboard({
           }
           onDeleteTask={
             handleDeleteTask
+          }
+          onTaskFavoriteChange={(
+            taskId,
+            isFavorite,
+          ) =>
+            setFavoriteTaskIds(
+              (
+                prev,
+              ) =>
+                isFavorite
+                  ? prev.includes(
+                      taskId,
+                    )
+                    ? prev
+                    : [
+                        ...prev,
+                        taskId,
+                      ]
+                  : prev.filter(
+                      (
+                        id,
+                      ) =>
+                        id !==
+                        taskId,
+                    ),
+            )
           }
           sidebarCollapsed={isSidebarCollapsed}
         />

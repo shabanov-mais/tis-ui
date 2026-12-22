@@ -63,6 +63,10 @@ interface TaskSidePanelProps {
     persistToApi?: boolean,
   ) => void;
   onDeleteTask: (taskId: string) => void;
+  onTaskFavoriteChange?: (
+    taskId: string,
+    isFavorite: boolean,
+  ) => void;
   sidebarCollapsed?: boolean;
 }
 
@@ -165,6 +169,7 @@ function TaskSidePanel({
   onClose,
   onUpdateTask,
   onDeleteTask,
+  onTaskFavoriteChange,
   sidebarCollapsed = false,
 }: TaskSidePanelProps) {
   const [editingName, setEditingName] =
@@ -304,28 +309,6 @@ function TaskSidePanel({
         }]
       : [];
 
-  const getSubTaskAssigneeInitials = (sub: SubTask) =>
-    getSubTaskAssignees(sub)
-      .map(({ name }) => {
-        const parts = name.trim().split(/\s+/).filter(Boolean);
-        if (parts.length === 0) return "";
-
-        const first = Array.from(parts[0])[0];
-        const last = parts.length > 1
-          ? Array.from(parts[parts.length - 1])[0]
-          : undefined;
-
-        return [first, last]
-          .filter((initial): initial is string => Boolean(initial))
-          .map((initial) => `${initial.toLocaleUpperCase("az-AZ")}.`)
-          .join("");
-      })
-      .filter(Boolean)
-      .join(", ");
-
-  const getSubTaskAssigneeNames = (sub: SubTask) =>
-    getSubTaskAssignees(sub).map((assignee) => assignee.name).join(", ");
-
   const getSubTaskAssigneeIds = (
     sub: SubTask,
   ) => subTaskAssigneeSelection[sub.id] ??
@@ -383,18 +366,29 @@ function TaskSidePanel({
   // Müəssisə rəhbəri (Admin rolu) tapşırığı dərhal, sualsız və
   // icraya götürmə validasiyası olmadan tamamlaya bilir.
   const isDirectCompleter = currentUser.role === "Admin";
+  // Tapşırığı yaradan da öz tapşırığını Admin kimi birbaşa tamamlaya bilir —
+  // icraçının tamamlanmanı təsdiqə göndərməsini gözləməyə ehtiyac yoxdur.
+  const canDirectCompleteTask = isDirectCompleter || isOwner;
   // Tapşırığı icraya götürmədən ("gozlenir") tamamlamaq olmaz;
   // rəhbər tərəfindən qaytarılmış (Returned) tamamlanma yenidən göndərilə bilər.
   const canMarkTaskComplete =
     !task.isCompleted &&
-    (isDirectCompleter ||
+    (canDirectCompleteTask ||
       (isCurrentAssignee &&
         (myStatus === "icrada" ||
           (myStatus === "tamamlandi" && canSubmitTaskCompletion))));
+  // Tamamlanmanı təhvil verən özü təsdiq gözləyərkən icranı geri götürə
+  // bilməz (əvvəlcə tamamlanmanı geri götürməlidir); digər icraçı və
+  // Returned halında öz statusunu geri götürə bilər.
   const canRevertExecution =
     isCurrentAssignee &&
     myStatus === "icrada" &&
-    (task.completionApprovalStatus || "NotSubmitted") === "NotSubmitted";
+    (((task.completionApprovalStatus || "NotSubmitted") !== "AwaitingApproval") ||
+      task.completionSubmittedById !== currentUser.id) &&
+    !(
+      (task.completionApprovalStatus || "NotSubmitted") === "Approved" &&
+      task.isCompleted
+    );
   const canWithdrawCompletion =
     myStatus === "tamamlandi" &&
     task.completionApprovalStatus === "AwaitingApproval" &&
@@ -598,6 +592,23 @@ function TaskSidePanel({
       behavior: "smooth",
     });
   }, [task.comments]);
+
+  // Alt tapşırıq icraçı seçim popup-ı (details) kənara kliklənəndə bağlanır.
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      document
+        .querySelectorAll<HTMLDetailsElement>("details.tsp-sub-assignee-dropdown[open]")
+        .forEach((dropdown) => {
+          if (!dropdown.contains(target)) {
+            dropdown.removeAttribute("open");
+          }
+        });
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
 
   /* =========================================================
      BÖLMƏLƏR
@@ -815,6 +826,9 @@ function TaskSidePanel({
     setTaskFavoriteIds((prev) =>
       isFavorite ? prev.filter((id) => id !== taskId) : [...prev, taskId],
     );
+    // Əsas siyahıdakı favorit vəziyyəti də sinxron yenilənsin ki,
+    // tapşırıq bağlanandan sonra dərhal ən üstdə görünsün.
+    onTaskFavoriteChange?.(taskId, !isFavorite);
     try {
       if (isFavorite) await taskFavoritesAPI.remove(taskId);
       else await taskFavoritesAPI.add(taskId);
@@ -822,6 +836,7 @@ function TaskSidePanel({
       setTaskFavoriteIds((prev) =>
         isFavorite ? [...prev, taskId] : prev.filter((id) => id !== taskId),
       );
+      onTaskFavoriteChange?.(taskId, isFavorite);
     }
   };
 
@@ -832,7 +847,7 @@ function TaskSidePanel({
   // Müəssisə rəhbəri üçün birbaşa tamamlama: modal sualı və status
   // validasiyaları yoxdur — bir kliklə tamamlanır.
   const handleDirectComplete = async () => {
-    if (!isDirectCompleter || task.isCompleted) return;
+    if (!canDirectCompleteTask || task.isCompleted) return;
     try {
       await tasksAPI.complete(task.id, true);
       onUpdateTask(await tasksAPI.getById(task.id));
@@ -843,7 +858,7 @@ function TaskSidePanel({
 
   const handleComplete =
     async () => {
-      if (isDirectCompleter) {
+      if (canDirectCompleteTask) {
         await handleDirectComplete();
         return;
       }
@@ -1887,6 +1902,61 @@ function TaskSidePanel({
       !currentUser.id ||
       sub.reviewerId === currentUser.id);
 
+  // Yaradan alt tapşırığı icraçının təsdiqə göndərməsini gözləmədən də
+  // birbaşa təsdiqləyə bilir (düzəlişə qaytarma yalnız göndərilmişə olur).
+  const canDirectApproveSubTask = (sub: SubTask) =>
+    isOwner &&
+    !sub.isCompleted &&
+    sub.approvalStatus !== "AwaitingApproval" &&
+    sub.approvalStatus !== "Approved" &&
+    (!sub.reviewerId ||
+      !currentUser.id ||
+      sub.reviewerId === currentUser.id);
+
+  // Yaradan təsdiqlədiyi alt tapşırığın təsdiqini geri götürə bilər.
+  const canWithdrawApprovedSubTask = (sub: SubTask) =>
+    isOwner &&
+    sub.approvalStatus === "Approved" &&
+    (!sub.reviewerId ||
+      !currentUser.id ||
+      sub.reviewerId === currentUser.id);
+
+  // Əsas tapşırıqdakı kimi dairə içindəki ✓ ilə: boş dairə birbaşa
+  // təsdiqləyir, dolu dairə (✓) təsdiqi geri götürür — əlavə düymə yoxdur.
+  const renderSubTaskCheck = (sub: SubTask) => {
+    const canToggle =
+      canDirectApproveSubTask(sub) || canWithdrawApprovedSubTask(sub);
+    return (
+      <div
+        className={`tsp-sub-check${canToggle ? "" : " disabled"}`}
+        title={
+          canWithdrawApprovedSubTask(sub)
+            ? "Təsdiqi geri götür"
+            : canDirectApproveSubTask(sub)
+              ? "Təsdiqlə"
+              : undefined
+        }
+        onClick={
+          canToggle
+            ? () => {
+                if (canWithdrawApprovedSubTask(sub)) {
+                  void handleReviewSubTask(sub.id, false);
+                } else {
+                  void handleReviewSubTask(sub.id, true);
+                }
+              }
+            : undefined
+        }
+      >
+        {sub.isCompleted ? (
+          <FaCheckCircle className="tsp-sub-check-icon done" />
+        ) : (
+          <FaRegCircle className="tsp-sub-check-icon" />
+        )}
+      </div>
+    );
+  };
+
   const renderRoutingHistory = () => {
     // Split/narrow view: routing history takes up vertical space that's better
     // used for the task content; hide it when the sidebar is collapsed.
@@ -2000,8 +2070,8 @@ function TaskSidePanel({
         {canSend && <button type="button" className="tsp-sub-round-action approve" title="T\u0259sdiq\u0259 g\u00f6nd\u0259r" aria-label="T\u0259sdiq\u0259 g\u00f6nd\u0259r" onClick={() => toggleSubTask(sub.id)}><FaCheck /></button>}
         {canWithdraw && <button type="button" className="tsp-sub-round-action reject" title="T\u0259sdiqi geri g\u00f6t\u00fcr" aria-label="T\u0259sdiqi geri g\u00f6t\u00fcr" onClick={() => handleWithdrawSubTaskSubmission(sub.id)}><FaTimes /></button>}
         {canReview && <>
-          <button type="button" className="tsp-sub-round-action approve" title="T\u0259sdiql\u0259" aria-label="T\u0259sdiql\u0259" onClick={() => handleReviewSubTask(sub.id, true)}><FaCheck /></button>
-          <button type="button" className="tsp-sub-round-action reject" title="D\u00fcz\u0259li\u015f\u0259 qaytar" aria-label="D\u00fcz\u0259li\u015f\u0259 qaytar" onClick={() => handleReviewSubTask(sub.id, false)}><FaTimes /></button>
+          <button type="button" className="tsp-sub-round-action approve" title="Təsdiqlə" aria-label="Təsdiqlə" onClick={() => handleReviewSubTask(sub.id, true)}><FaCheck /></button>
+          <button type="button" className="tsp-sub-round-action reject" title="Düzəlişə qaytar" aria-label="Düzəlişə qaytar" onClick={() => handleReviewSubTask(sub.id, false)}><FaTimes /></button>
         </>}
       </div>
     );
@@ -2170,7 +2240,7 @@ function TaskSidePanel({
     approve: boolean,
   ) => {
     const subTask = subs.find((item) => item.id === subId);
-    if (!subTask || !canReviewSubTask(subTask)) return;
+    if (!subTask || (!canReviewSubTask(subTask) && !canDirectApproveSubTask(subTask) && !canWithdrawApprovedSubTask(subTask))) return;
 
     try {
       const result = await tasksAPI.reviewSubTask(
@@ -2194,6 +2264,14 @@ function TaskSidePanel({
                 result.reviewerId ||
                 result.ReviewerId ||
                 item.reviewerId,
+              submittedById:
+                result.submittedById ||
+                result.SubmittedById ||
+                undefined,
+              submittedAt:
+                result.submittedAt ||
+                result.SubmittedAt ||
+                undefined,
               reviewedById:
                 result.reviewedById ||
                 result.ReviewedById ||
@@ -2536,7 +2614,7 @@ function TaskSidePanel({
                     currentUser.login
                       ? " mine"
                       : " other"
-                  }${m.text?.startsWith("🔁") ? " forwarded" : ""}`}
+                  }`}
                 >
                   <span className="tsp-msg-ad">
                     {m.authorName}
@@ -2654,7 +2732,7 @@ function TaskSidePanel({
                     currentUser.login
                       ? " mine"
                       : " other"
-                  }${m.text?.startsWith("🔁") ? " forwarded" : ""}`}
+                  }`}
                 >
 
                   <span className="tsp-msg-ad">
@@ -3235,15 +3313,7 @@ function TaskSidePanel({
                             }`}
                           >
 
-                            <div className="tsp-sub-check">
-
-                              {sub.isCompleted ? (
-                                <FaCheckCircle className="tsp-sub-check-icon done" />
-                              ) : (
-                                <FaRegCircle className="tsp-sub-check-icon" />
-                              )}
-
-                            </div>
+                            {renderSubTaskCheck(sub)}
 
                             {sub.isCompleted &&
                               sub.completedByName && (
@@ -3255,7 +3325,7 @@ function TaskSidePanel({
                               )}
 
                             <span
-                              className={`tsp-sub-ad${
+                              title={sub.title} className={`tsp-sub-ad${
                                 sub.isCompleted
                                   ? " done"
                                   : ""
@@ -3502,11 +3572,25 @@ function TaskSidePanel({
                 </button>
 
                 <button
+                  type="button"
+                  className={`tsp-icra-header-btn${canRevertExecution ? " revert" : " revert-passiv"}`}
+                  title={
+                    canRevertExecution
+                      ? "İcraya götürməni geri götür"
+                      : "Yalnız 'icrada' statusunda olan icraçı (tamamlanmanı təhvil verən deyilsə) icranı geri götürə bilər"
+                  }
+                  disabled={!canRevertExecution}
+                  onClick={() => void handleRevertExecution()}
+                >
+                  ↩ İcranı geri götür
+                </button>
+
+                <button
                   className={`tsp-icra-header-btn${
                     canMarkTaskComplete ? " tamamla" : " passiv"
                   }`}
                   title={
-                    isDirectCompleter
+                    canDirectCompleteTask
                       ? "Dərhal tamamla"
                       : !isCurrentAssignee
                         ? "Tapşırıq artıq başqa icraçıya yönləndirilib"
@@ -3516,7 +3600,7 @@ function TaskSidePanel({
                   }
                   onClick={() => {
                     if (!canMarkTaskComplete) return;
-                    if (isDirectCompleter) {
+                    if (canDirectCompleteTask) {
                       void handleDirectComplete();
                       return;
                     }
@@ -3525,20 +3609,6 @@ function TaskSidePanel({
                   }}
                 >
                   <FaCheckDouble /> Tamamla
-                </button>
-
-                <button
-                  type="button"
-                  className={`tsp-icra-header-btn${canRevertExecution ? " revert" : " revert-passiv"}`}
-                  title={
-                    canRevertExecution
-                      ? "İcraya götürməni geri götür"
-                      : "Yalnız 'icrada' statusunda olan tapşırığın icrası geri götürülə bilər"
-                  }
-                  disabled={!canRevertExecution}
-                  onClick={() => void handleRevertExecution()}
-                >
-                  ↩ İcranı geri götür
                 </button>
 
                 <button
@@ -3638,16 +3708,7 @@ function TaskSidePanel({
                             }`}
                           >
 
-                            <div
-                              className="tsp-sub-check disabled">
-
-                              {sub.isCompleted ? (
-                                <FaCheckCircle className="tsp-sub-check-icon done" />
-                              ) : (
-                                <FaRegCircle className="tsp-sub-check-icon" />
-                              )}
-
-                            </div>
+                            {renderSubTaskCheck(sub)}
 
                             {sub.isCompleted &&
                               sub.completedByName && (
@@ -3675,16 +3736,8 @@ function TaskSidePanel({
                                   autoFocus
                                 />
                               ) : (
-                                <span className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
+                                <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
                                   {sub.title}
-                                </span>
-                              )}
-                              {getSubTaskAssignees(sub).length > 0 && (
-                                <span
-                                  className="tsp-sub-assignee-name"
-                                  title={getSubTaskAssigneeNames(sub)}
-                                >
-                                  {getSubTaskAssigneeInitials(sub)}
                                 </span>
                               )}
                             </div>
@@ -4216,11 +4269,25 @@ function TaskSidePanel({
                 </button>
 
                 <button
+                  type="button"
+                  className={`tsp-icra-header-btn${canRevertExecution ? " revert" : " revert-passiv"}`}
+                  title={
+                    canRevertExecution
+                      ? "İcraya götürməni geri götür"
+                      : "Yalnız 'icrada' statusunda olan icraçı (tamamlanmanı təhvil verən deyilsə) icranı geri götürə bilər"
+                  }
+                  disabled={!canRevertExecution}
+                  onClick={() => void handleRevertExecution()}
+                >
+                  ↩ İcranı geri götür
+                </button>
+
+                <button
                   className={`tsp-icra-header-btn${
                     canMarkTaskComplete ? " tamamla" : " passiv"
                   }`}
                   title={
-                    isDirectCompleter
+                    canDirectCompleteTask
                       ? "Dərhal tamamla"
                       : !isCurrentAssignee
                         ? "Tapşırıq artıq başqa icraçıya yönləndirilib"
@@ -4230,7 +4297,7 @@ function TaskSidePanel({
                   }
                   onClick={() => {
                     if (!canMarkTaskComplete) return;
-                    if (isDirectCompleter) {
+                    if (canDirectCompleteTask) {
                       void handleDirectComplete();
                       return;
                     }
@@ -4239,20 +4306,6 @@ function TaskSidePanel({
                   }}
                 >
                   <FaCheckDouble /> Tamamla
-                </button>
-
-                <button
-                  type="button"
-                  className={`tsp-icra-header-btn${canRevertExecution ? " revert" : " revert-passiv"}`}
-                  title={
-                    canRevertExecution
-                      ? "İcraya götürməni geri götür"
-                      : "Yalnız 'icrada' statusunda olan tapşırığın icrası geri götürülə bilər"
-                  }
-                  disabled={!canRevertExecution}
-                  onClick={() => void handleRevertExecution()}
-                >
-                  ↩ İcranı geri götür
                 </button>
 
                 <button
@@ -4354,16 +4407,7 @@ function TaskSidePanel({
                               }`}
                             >
 
-                              <div
-                                className="tsp-sub-check disabled">
-
-                                {sub.isCompleted ? (
-                                  <FaCheckCircle className="tsp-sub-check-icon done" />
-                                ) : (
-                                  <FaRegCircle className="tsp-sub-check-icon" />
-                                )}
-
-                              </div>
+                              {renderSubTaskCheck(sub)}
 
                               {sub.isCompleted &&
                                 sub.completedByName && (
@@ -4375,7 +4419,7 @@ function TaskSidePanel({
                                 )}
 
                               <span
-                                className={`tsp-sub-ad${
+                                title={sub.title} className={`tsp-sub-ad${
                                   sub.isCompleted
                                     ? " done"
                                     : ""
@@ -4620,7 +4664,7 @@ function TaskSidePanel({
                 onClick={
                   handleComplete
                 }
-                title={isDirectCompleter ? "Dərhal tamamla" : undefined}
+                title={canDirectCompleteTask ? "Dərhal tamamla" : undefined}
               />
 
               {editingName ? (
@@ -4666,7 +4710,7 @@ function TaskSidePanel({
 
           <div className="tsp-header-right">
 
-            {isDirectCompleter && (
+            {canDirectCompleteTask && (
               <button
                 type="button"
                 className={`tsp-icra-header-btn${canMarkTaskComplete ? " tamamla" : " passiv"}`}
@@ -4758,16 +4802,7 @@ function TaskSidePanel({
                           }`}
                         >
 
-                          <div
-                            className="tsp-sub-check disabled">
-
-                            {sub.isCompleted ? (
-                              <FaCheckCircle className="tsp-sub-check-icon done" />
-                            ) : (
-                              <FaRegCircle className="tsp-sub-check-icon" />
-                            )}
-
-                          </div>
+                          {renderSubTaskCheck(sub)}
 
                           {sub.isCompleted &&
                             sub.completedByName && (
@@ -4795,16 +4830,8 @@ function TaskSidePanel({
                                 autoFocus
                               />
                             ) : (
-                              <span className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
+                              <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
                                 {sub.title}
-                              </span>
-                            )}
-                            {getSubTaskAssignees(sub).length > 0 && (
-                              <span
-                                className="tsp-sub-assignee-name"
-                                title={getSubTaskAssigneeNames(sub)}
-                              >
-                                {getSubTaskAssigneeInitials(sub)}
                               </span>
                             )}
                           </div>
