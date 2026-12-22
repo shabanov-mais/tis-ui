@@ -8,6 +8,11 @@ import {
   FaTrash,
 } from "react-icons/fa";
 import { notificationsAPI } from "../../services/api";
+import {
+  localizeRawTaskStatuses,
+  parseShortTaskNotification,
+  rewriteLegacyTaskStatusMessage,
+} from "../../services/notificationMessage";
 import { appAlert, appConfirm } from "../../services/dialogService";
 import {
   getBrowserNotificationPermission,
@@ -261,9 +266,39 @@ function NotificationCenter({ className }: NotificationCenterProps) {
   };
 
   const renderMessage = (notification: NotificationItem) => {
-    const message = notification.message || "";
+    const rawMessage = notification.message || "";
+
+    // Qısa lakonik forma: link statusa yox, tapşırıq başlığına qoyulur,
+    // status yanında adi mətn kimi qalır ("task 2: İcradadır").
+    const short = parseShortTaskNotification(notification.type, rawMessage);
+    if (short) {
+      return (
+        <p className="notification-message">
+          {notification.relatedEntityId ? (
+            <button
+              type="button"
+              className="notification-task-link"
+              title={short.taskTitle}
+              onClick={() => openRelatedTask(notification)}
+            >
+              {short.taskTitle}
+            </button>
+          ) : (
+            <span className="notification-message-prefix">{short.taskTitle}</span>
+          )}
+          <span className="notification-message-status">{`: ${short.shortStatus}`}</span>
+        </p>
+      );
+    }
+    const isTaskStatusNotification =
+      notification.type === "task_status" ||
+      notification.relatedEntityType === "task" ||
+      notification.relatedEntityType === "subtask";
+    // Köhnə bazadakı xam format ("task 2: Completed") göstərilərkən çevrilir.
+    const message = isTaskStatusNotification
+      ? rewriteLegacyTaskStatusMessage(rawMessage)
+      : rawMessage;
     const separatorIndex = message.indexOf(": ");
-    const isForwarded = message.startsWith("Sizə tapşırıq yönləndirildi");
     const isTaskNotification =
       (notification.relatedEntityType === "task" ||
         notification.relatedEntityType === "subtask") &&
@@ -271,15 +306,23 @@ function NotificationCenter({ className }: NotificationCenterProps) {
       separatorIndex > 0;
 
     if (!isTaskNotification) {
-      return <p className={`notification-message${isForwarded ? " forwarded" : ""}`}>{message}</p>;
+      // Elan/çat kimi sərbəst mətnlərə toxunulmur; yalnız status
+      // bildirişində xam status sözü qala bilməz.
+      const displayMessage =
+        notification.type === "task_status"
+          ? localizeRawTaskStatuses(message)
+          : message;
+      return <p className="notification-message">{displayMessage}</p>;
     }
 
-    const prefix = message.slice(0, separatorIndex + 2);
+    // Cümə prefiksindəki xam status tərcümə olunur; tapşırıq başlığı
+    // (link mətni) olduğu kimi qalır.
+    const prefix = localizeRawTaskStatuses(message.slice(0, separatorIndex + 2));
     const taskTitle = message.slice(separatorIndex + 2);
 
     return (
-      <p className={`notification-message${isForwarded ? " forwarded" : ""}`}>
-        <span className="notification-message-prefix">{prefix}</span>
+      <p className="notification-message">
+        <span className="notification-message-prefix">{prefix}</span>{" "}
         <button
           type="button"
           className="notification-task-link"

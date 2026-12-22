@@ -35,6 +35,7 @@ import {
   type ChatMessageChangedPayload,
 } from "../../services/realtime";
 import { appAlert } from "../../services/dialogService";
+import { stripTaskMarkerSuffix } from "../../services/notificationMessage";
 import "./ChatWidget.css";
 
 interface User {
@@ -546,7 +547,7 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
                       <span className="chat-user-name">{user.fullName}</span>
                       <span className="chat-user-meta">{getUserLine1(user)}</span>
                       {getUserLine2(user) && <span className="chat-user-meta">{getUserLine2(user)}</span>}
-                      <span className="chat-user-last">{lastMsg?.text}</span>
+                      <span className="chat-user-last">{stripTaskMarkerSuffix(lastMsg?.text ?? "")}</span>
                     </div>
                     {unread > 0 && <span className="chat-user-unread">{unread}</span>}
                   </div>
@@ -618,7 +619,7 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
                   ) : (
                     <div className="chat-msg-metn-row">
                       <span className="chat-msg-text">
-                        {msg.text}
+                        {stripTaskMarkerSuffix(msg.text)}
                         {msg.isEdited && <span className="chat-msg-redakte"> ✎</span>}
                       </span>
                       {msg.senderLogin === currentUser.login && (
@@ -673,7 +674,7 @@ function ChatWidget({ currentUser, hidden }: ChatWidgetProps) {
               <div className="chat-reply-indicator">
                 <div className="chat-reply-preview">
                   <span>Cavab: {replyingTo.senderName}</span>
-                  <span>{replyingTo.text || replyingTo.file?.name || "Fayl"}</span>
+                  <span>{stripTaskMarkerSuffix(replyingTo.text || replyingTo.file?.name || "Fayl")}</span>
                 </div>
                 <button
                   type="button"

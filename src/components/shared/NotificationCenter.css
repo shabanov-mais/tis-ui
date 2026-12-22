@@ -250,6 +250,9 @@
 
 .notification-task-link {
   flex: 0 1 auto;
+  /* Prefiksin sonundakı boşluq flex-də əriyir; məsafəni margin verir
+     ("yazdı: task 2", yapışıq deyil). */
+  margin-left: 4px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -270,13 +273,15 @@
   color: #202c6b;
 }
 
-.notification-message.forwarded {
-  color: #e5252a;
-  font-weight: 600;
+/* Qısa forma: link birinci elementdir, sol boşluğa ehtiyac yoxdur. */
+.notification-message > .notification-task-link:first-child {
+  margin-left: 0;
 }
 
-.notification-message.forwarded .notification-task-link {
-  color: #e5252a;
+/* Qısa formanın status mətni ("…: İcradadır") — link deyil, adi mətn. */
+.notification-message-status {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .notification-item-content time {

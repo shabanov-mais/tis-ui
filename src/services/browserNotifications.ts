@@ -11,6 +11,13 @@
  *   handler-i SW-dədir), yoxsa birbaşa Notification constructor-ı.
  */
 
+import {
+  localizeRawTaskStatuses,
+  parseShortTaskNotification,
+  rewriteLegacyTaskStatusMessage,
+  stripTaskMarkerSuffix,
+} from "./notificationMessage";
+
 export type BrowserNotificationPermission = NotificationPermission | "unsupported";
 
 export interface BrowserNotificationOptions {
@@ -137,9 +144,16 @@ function currentLogin(): string {
 
 export function showNotificationCreatedBrowserNotification(payload: unknown): void {
   const n = asRecord(payload);
+  const rawBody = str(n.message, n.Message);
+  const short = parseShortTaskNotification(
+    str(n.type, n.Type) || undefined,
+    rawBody,
+  );
   void showBrowserNotification({
     title: str(n.title, n.Title) || "Yeni bildiriş",
-    body: str(n.message, n.Message),
+    body: short
+      ? `${short.taskTitle}: ${short.shortStatus}`
+      : localizeRawTaskStatuses(rewriteLegacyTaskStatusMessage(rawBody)),
     tag: (() => {
       const id = str(n.id, n.Id);
       return id ? `notification-${id}` : undefined;
@@ -155,7 +169,7 @@ export function showChatMessageBrowserNotification(payload: unknown): void {
   const senderLogin = str(message.senderLogin, message.SenderLogin, p.fromLogin, p.FromLogin);
   if (!senderLogin || senderLogin === currentLogin()) return;
 
-  const text = str(message.text, message.Text);
+  const text = stripTaskMarkerSuffix(str(message.text, message.Text));
   void showBrowserNotification({
     title: str(message.senderName, message.SenderName) || senderLogin,
     body: text.length > 120 ? `${text.slice(0, 120)}…` : text,
