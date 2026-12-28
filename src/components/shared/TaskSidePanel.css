@@ -355,12 +355,31 @@
 }
 .tsp-sub-item:hover { background: var(--tsp-surface-2); }
 
-.tsp-sub-check { display: flex; align-items: center; flex-shrink: 0; cursor: pointer; }
+.tsp-sub-check { display: flex; align-items: center; flex-shrink: 0; cursor: pointer; position: relative; }
 .tsp-sub-check.disabled { cursor: default; }
 .tsp-sub-check-icon { font-size: 16px; color: var(--tsp-muted); transition: color 0.15s, transform 0.15s; }
 .tsp-sub-check:hover .tsp-sub-check-icon { color: var(--tsp-accent); transform: scale(1.1); }
 .tsp-sub-check.disabled:hover .tsp-sub-check-icon:not(.done) { color: var(--tsp-muted); transform: none; }
 .tsp-sub-check-icon.done { color: var(--tsp-success); }
+/* İcraçı təhvil verib, təsdiq gözləyir — dairənin içində ✓ (aksent rəng) */
+.tsp-sub-check-icon.submitted { color: var(--tsp-accent); }
+/* Əsas tapşırıqdakı kimi: dairənin üzərinə gələndə içində ✓ görünür */
+.tsp-sub-check.hover-check::after {
+  content: "✓";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--tsp-accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+.tsp-sub-check.hover-check:hover::after { opacity: 1; }
 
 .tsp-sub-title-group {
   display: flex;
@@ -372,6 +391,8 @@
 }
 .tsp-sub-ad { width: 100%; min-width: 0; font-size: 13px; color: var(--tsp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .tsp-sub-ad.done { color: var(--tsp-muted); text-decoration: line-through; }
+/* İcraçı təhvil verib, təsdiq gözləyir — başlıq xətt çəkilir */
+.tsp-sub-ad.submitted { color: var(--tsp-muted); text-decoration: line-through; }
 /* Kliklə böyüdülmüş alt tapşırıq — tam mətn görünür */
 .tsp-sub-ad.expanded {
   white-space: normal;
@@ -603,6 +624,14 @@
   font: inherit;
   font-size: 11px;
   cursor: pointer;
+  transition: background 0.25s ease, opacity 0.25s ease;
+}
+.tsp-sub-assignee-save.saving {
+  opacity: 0.65;
+  cursor: wait;
+}
+.tsp-sub-assignee-save.done {
+  background: #2e9e62;
 }
 /* ---------- İCRAÇILAR (çiplər) ---------- */
 .tsp-icracilar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -677,6 +706,21 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .tsp-date-input:focus { border-color: var(--tsp-accent); box-shadow: 0 0 0 3px var(--tsp-accent-bg); }
+
+.tsp-recurrence-select {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-family: inherit;
+  color: var(--tsp-text);
+  background: var(--tsp-input);
+  border: 1px solid var(--tsp-border);
+  border-radius: 10px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.tsp-recurrence-select:focus { border-color: var(--tsp-accent); box-shadow: 0 0 0 3px var(--tsp-accent-bg); }
 
 .tsp-date-text {
   display: inline-block;
@@ -1463,7 +1507,6 @@ a.tsp-file-name:hover { text-decoration: underline; }
 
 .tsp-sub-item.unseen .tsp-sub-ad {
   color: #c0272d;
-  font-weight: 700;
   text-decoration: none;
 }
 

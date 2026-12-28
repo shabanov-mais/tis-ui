@@ -41,7 +41,7 @@ import NoteDetailModal from "../TaskDetailModal/NoteDetailModal";
 import AnnouncementNotice from "./AnnouncementNotice";
 import { addLog } from "../shared/logHelper";
 import "./Dashboard.css";
-import { tasksAPI, taskFavoritesAPI, notesAPI, getRoleDisplayName } from "../../services/api";
+import { tasksAPI, taskFavoritesAPI, notesAPI, getRoleDisplayName, recurrenceLabelAz } from "../../services/api";
 import { appAlert } from "../../services/dialogService";
 import {
   onRealtimeEvent,
@@ -331,17 +331,15 @@ function TaskPeopleChain({
   // İcraçılar arası ayırıcı: birbaşa təyinatda iki nöqtə, yönləndirmə
   // addımında ox (kimdən kimə); özü gizlədilmiş boşluqdan sonra uzun ox.
   const renderSeparator = (s: any) => {
-    if (s._separator === "long-arrow") {
+    if (s._separator === "gap") {
       return (
-        <svg
-          className="icraci-chain-arrow long-arrow"
-          viewBox="0 0 40 14"
+        <span
+          className="icraci-chain-separator gap-separator"
+          title="Bu icraçı sizdən sonrakı addımdır"
           aria-hidden="true"
-          focusable="false"
         >
-          <line x1="1" y1="7" x2="37" y2="7" />
-          <polyline points="32,2.5 37.5,7 32,11.5" />
-        </svg>
+          ···
+        </span>
       );
     }
     if (s._separator === "arrow") {
@@ -1857,7 +1855,7 @@ function Dashboard({
       _gapBefore?: boolean;
       _isOriginator?: boolean;
       _delegatedByLogin?: string;
-      _separator?: "colon" | "arrow" | "long-arrow";
+      _separator?: "colon" | "arrow" | "gap";
     }[] = [];
     if (task.routingHistory) {
       // Zəncir göndərəndən başlayır — yaradıcı birbaşa təyin edibsə də
@@ -1959,20 +1957,20 @@ function Dashboard({
     }
 
     // Ayırıcı hər çipin özündən əvvəlki ilə əlaqəsini göstərir: birbaşa
-    // yönləndirmə (göndərən dərhal əvvəlki çipdir) oxla, eyni göndərənin
-    // icraçıları — yaradıcının birbaşa təyinatları da daxil — iki nöqtə
-    // ilə ayrılır. Göndərəni gizlədilmiş özü olan çipə gələn ayırıcı isə
-    // boşluğu bildirən uzun oxdur.
+    // yönləndirmə (göndərən dərhal əvvəlki çipdir, yaradıcıdan ilk
+    // icraçıya da daxil) oxla, eyni göndərənin növbəti icraçıları iki
+    // nöqtə ilə ayrılır. Göndərəni gizlədilmiş özü olan çipə gələn
+    // ayırıcı isə əvvəlki çipin ona yönləndirdiyi təəssüratı yaratmasın
+    // deyə nöqtələrlə ("···") boşluğu bildirir.
     for (let i = 1; i < chainPeople.length; i++) {
       const prev = chainPeople[i - 1];
       const person = chainPeople[i];
       person._separator =
         person._gapBefore &&
         person._delegatedByLogin === currentUser.login
-          ? "long-arrow"
+          ? "gap"
           : person._delegatedByLogin &&
-              person._delegatedByLogin === prev.login &&
-              person._delegatedByLogin !== task.creatorLogin
+              person._delegatedByLogin === prev.login
             ? "arrow"
             : "colon";
     }
@@ -2215,7 +2213,7 @@ function Dashboard({
           {task.deadline && (
             <span
               className={`task-deadline-chip${deadlineClass}`}
-              title={`Son tarix: ${deadlineLabel}`}
+              title={`Son tarix: ${deadlineLabel}${recurrenceLabelAz(task.recurrence) ? ` • ${recurrenceLabelAz(task.recurrence)}` : ""}`}
             >
               <FaRegCalendarAlt />
               {
@@ -2655,11 +2653,7 @@ function Dashboard({
             <div className="content">
               <div className="tasks-scroll">
                 {myActiveTasks.length ===
-                0 ? (
-                  <p className="empty-message">
-                    Hələ tapşırıq yoxdur
-                  </p>
-                ) : (
+                0 ? null : (
                   myActiveTasks.map(
                     (
                       task,

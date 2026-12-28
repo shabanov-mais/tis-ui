@@ -10,6 +10,7 @@ import {
   departmentsAPI,
   mapDepartmentDto,
   tasksAPI,
+  recurrenceLabelAz,
   formatApiDateTime,
   getRoleDisplayName,
 } from "../../services/api";
@@ -25,7 +26,6 @@ import {
   FaSearch,
   FaPencilAlt,
   FaCheckDouble,
-  FaCheck,
   FaReply,
   FaArrowRight,
   FaStar,
@@ -184,6 +184,9 @@ function TaskSidePanel({
   const [deadline, setDeadline] =
     useState(task.deadline);
 
+  const [recurrence, setRecurrence] =
+    useState(task.recurrence || "None");
+
   const [note, setNote] =
     useState(task.note);
 
@@ -220,6 +223,17 @@ function TaskSidePanel({
 
   const [subTaskAssigneeSelection, setSubTaskAssigneeSelection] =
     useState<Record<string, string[]>>({});
+
+  // Alt tapşırıq icraçı seçim popup-ının açıq olduğu subtask id-si (state ilə
+  // idarə olunur — "Yadda saxla"dan sonra re-render-də etibarlı bağlanır).
+  const [openSubAssigneeDropdownId, setOpenSubAssigneeDropdownId] =
+    useState<string | null>(null);
+
+  // "Yadda saxla" geribildirimi: saxlama zamanı / uğurla bitəndə düymə vəziyyəti
+  const [savingSubAssigneeId, setSavingSubAssigneeId] =
+    useState<string | null>(null);
+  const [savedSubAssigneeId, setSavedSubAssigneeId] =
+    useState<string | null>(null);
 
   // İcra olunmuş alt tapşırıqlar bölməsinin açıq/bağlı vəziyyəti
   // (Dashboard-dakı completedOpen ilə eyni — default bağlı).
@@ -524,6 +538,10 @@ function TaskSidePanel({
     task.deadline,
   );
 
+  setRecurrence(
+    task.recurrence || "None",
+  );
+
   setNote(
     task.note,
   );
@@ -643,15 +661,11 @@ function TaskSidePanel({
   // Alt tapşırıq icraçı seçim popup-ı (details) kənara kliklənəndə bağlanır.
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
-      const target = event.target as Node | null;
+      const target = event.target as HTMLElement | null;
       if (!target) return;
-      document
-        .querySelectorAll<HTMLDetailsElement>("details.tsp-sub-assignee-dropdown[open]")
-        .forEach((dropdown) => {
-          if (!dropdown.contains(target)) {
-            dropdown.removeAttribute("open");
-          }
-        });
+      if (!target.closest("details.tsp-sub-assignee-dropdown")) {
+        setOpenSubAssigneeDropdownId(null);
+      }
     };
     document.addEventListener("mousedown", handleOutsideClick);
     return () => document.removeEventListener("mousedown", handleOutsideClick);
@@ -832,6 +846,17 @@ function TaskSidePanel({
       onUpdateTask({
         ...task,
         deadline:
+          value,
+      });
+    };
+
+  const handleRecurrenceChange =
+    (value: string) => {
+      setRecurrence(value);
+
+      onUpdateTask({
+        ...task,
+        recurrence:
           value,
       });
     };
@@ -1982,26 +2007,50 @@ function TaskSidePanel({
       !currentUser.id ||
       sub.reviewerId === currentUser.id);
 
-  // Əsas tapşırıqdakı kimi dairə içindəki ✓ ilə: boş dairə birbaşa
-  // təsdiqləyir, dolu dairə (✓) təsdiqi geri götürür — əlavə düymə yoxdur.
+  // Sol dairə: icraçı klikləyib təhvil verir (başlıq xətt çəkilir, təsdiq
+  // gözləyir; yenidən klikləyib geri götürə bilər), verən klikləyib
+  // təsdiqləyir — alt tapşırıq tamamlanmışlara düşür (təsdiqlənmisi də
+  // geri götürə bilər). Sağdakı ✓/✗ düymələri yoxdur.
   const renderSubTaskCheck = (sub: SubTask) => {
+    const canSubmit = canSubmitSubTask(sub);
+    const canWithdrawSubmission = canWithdrawSubTask(sub);
+    const canApprove =
+      canDirectApproveSubTask(sub) || canReviewSubTask(sub);
+    const canWithdrawApproved = canWithdrawApprovedSubTask(sub);
     const canToggle =
-      canDirectApproveSubTask(sub) || canWithdrawApprovedSubTask(sub);
+      canSubmit ||
+      canWithdrawSubmission ||
+      canApprove ||
+      canWithdrawApproved;
     return (
       <div
-        className={`tsp-sub-check${canToggle ? "" : " disabled"}`}
+        className={`tsp-sub-check${canToggle ? "" : " disabled"}${
+          canToggle &&
+          !sub.isCompleted &&
+          !(sub.approvalStatus === "AwaitingApproval" && isMySubTask(sub))
+            ? " hover-check"
+            : ""
+        }`}
         title={
-          canWithdrawApprovedSubTask(sub)
+          canWithdrawApproved
             ? "Təsdiqi geri götür"
-            : canDirectApproveSubTask(sub)
-              ? "Təsdiqlə"
-              : undefined
+            : canWithdrawSubmission
+              ? "Təsdiqə göndərməni geri götür"
+              : canSubmit
+                ? "Təsdiqə göndər"
+                : canApprove
+                  ? "Təsdiqlə"
+                  : undefined
         }
         onClick={
           canToggle
             ? () => {
-                if (canWithdrawApprovedSubTask(sub)) {
+                if (canWithdrawApproved) {
                   void handleReviewSubTask(sub.id, false);
+                } else if (canWithdrawSubmission) {
+                  void handleWithdrawSubTaskSubmission(sub.id);
+                } else if (canSubmit) {
+                  void toggleSubTask(sub.id);
                 } else {
                   void handleReviewSubTask(sub.id, true);
                 }
@@ -2011,6 +2060,9 @@ function TaskSidePanel({
       >
         {sub.isCompleted ? (
           <FaCheckCircle className="tsp-sub-check-icon done" />
+        ) : sub.approvalStatus === "AwaitingApproval" &&
+          isMySubTask(sub) ? (
+          <FaCheckCircle className="tsp-sub-check-icon submitted" />
         ) : (
           <FaRegCircle className="tsp-sub-check-icon" />
         )}
@@ -2121,23 +2173,6 @@ function TaskSidePanel({
     );
   };
 
-  const renderSubTaskApprovalControls = (sub: SubTask) => {
-    const canSend = canSubmitSubTask(sub);
-    const canWithdraw = canWithdrawSubTask(sub);
-    const canReview = canReviewSubTask(sub);
-    if (!canSend && !canWithdraw && !canReview) return null;
-    return (
-      <div className="tsp-sub-approval-actions">
-        {canSend && <button type="button" className="tsp-sub-round-action approve" title="T\u0259sdiq\u0259 g\u00f6nd\u0259r" aria-label="T\u0259sdiq\u0259 g\u00f6nd\u0259r" onClick={() => toggleSubTask(sub.id)}><FaCheck /></button>}
-        {canWithdraw && <button type="button" className="tsp-sub-round-action reject" title="T\u0259sdiqi geri g\u00f6t\u00fcr" aria-label="T\u0259sdiqi geri g\u00f6t\u00fcr" onClick={() => handleWithdrawSubTaskSubmission(sub.id)}><FaTimes /></button>}
-        {canReview && <>
-          <button type="button" className="tsp-sub-round-action approve" title="Təsdiqlə" aria-label="Təsdiqlə" onClick={() => handleReviewSubTask(sub.id, true)}><FaCheck /></button>
-          <button type="button" className="tsp-sub-round-action reject" title="Düzəlişə qaytar" aria-label="Düzəlişə qaytar" onClick={() => handleReviewSubTask(sub.id, false)}><FaTimes /></button>
-        </>}
-      </div>
-    );
-  };
-
   /* Alt tapşırığı genişləndirmək = icraçı onu açdı: paneldəki qırmızı
      snapshot vurğusu sönür (Dashboard/backend açılışda artıq təmizlənib). */
   const toggleSubExpanded = (sub: SubTask) => {
@@ -2230,13 +2265,13 @@ function TaskSidePanel({
                 }}
               />
             ) : (
-              <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}${expandedSubId === sub.id ? " expanded" : ""}`} onClick={(e) => { e.stopPropagation(); toggleSubExpanded(sub); }}>
+              <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}${sub.approvalStatus === "AwaitingApproval" ? " submitted" : ""}${expandedSubId === sub.id ? " expanded" : ""}`} onClick={(e) => { e.stopPropagation(); toggleSubExpanded(sub); }}>
                 {sub.title}
               </span>
             )}
           </div>
         ) : (
-          <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}${expandedSubId === sub.id ? " expanded" : ""}`} onClick={(e) => { e.stopPropagation(); toggleSubExpanded(sub); }}>
+          <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}${sub.approvalStatus === "AwaitingApproval" ? " submitted" : ""}${expandedSubId === sub.id ? " expanded" : ""}`} onClick={(e) => { e.stopPropagation(); toggleSubExpanded(sub); }}>
             {sub.title}
           </span>
         )}
@@ -2249,8 +2284,6 @@ function TaskSidePanel({
               </span>
             )}
 
-            {renderSubTaskApprovalControls(sub)}
-
         {variant === "full" &&
           isOwner &&
           editingSubTaskId !== sub.id && (
@@ -2262,10 +2295,20 @@ function TaskSidePanel({
 
         {variant === "full" &&
           (isOwner ? (
-            <details className="tsp-sub-assignee-dropdown">
+            <details
+              className="tsp-sub-assignee-dropdown"
+              open={openSubAssigneeDropdownId === sub.id}
+            >
               <summary
                 className={`tsp-sub-assignee${getSubTaskAssignees(sub).length ? " has-assignee" : ""}`}
                 title={getSubTaskAssignees(sub).map(a => a.name).join(", ") || "İcraçı seç"}
+                onClick={(e) => {
+                  // Native details toggle-u əvəzinə state ilə idarə olunur
+                  e.preventDefault();
+                  setOpenSubAssigneeDropdownId((previous) =>
+                    previous === sub.id ? null : sub.id,
+                  );
+                }}
               >
                 {getSubTaskAssignees(sub).length
                   ? `${getSubTaskAssignees(sub).length} icraçı`
@@ -2301,15 +2344,41 @@ function TaskSidePanel({
                   })}
                 <button
                   type="button"
-                  className="tsp-sub-assignee-save"
-                  onClick={() =>
-                    assignSubTask(
-                      sub.id,
-                      getSubTaskAssigneeIds(sub),
-                    )
-                  }
+                  className={`tsp-sub-assignee-save${
+                    savingSubAssigneeId === sub.id ? " saving" : ""
+                  }${savedSubAssigneeId === sub.id ? " done" : ""}`}
+                  disabled={savingSubAssigneeId === sub.id}
+                  onClick={async () => {
+                    setSavingSubAssigneeId(sub.id);
+                    let succeeded = false;
+                    try {
+                      const result = await assignSubTask(
+                        sub.id,
+                        getSubTaskAssigneeIds(sub),
+                      );
+                      succeeded = result !== false;
+                    } finally {
+                      setSavingSubAssigneeId(null);
+                    }
+                    if (succeeded) {
+                      // Uğur geribildirimi: düymə qısa müddət yaşıl "Saxlanıldı ✓" olur
+                      setSavedSubAssigneeId(sub.id);
+                      await new Promise((resolve) =>
+                        setTimeout(resolve, 700),
+                      );
+                      setSavedSubAssigneeId(null);
+                    }
+                    // "Yadda saxla" klikindən sonra seçim popup-ı hər halda
+                    // avtomatik bağlanır (seçim vəziyyəti saxlanılır —
+                    // popup yenidən açılsa seçimlər yerində olacaq).
+                    setOpenSubAssigneeDropdownId(null);
+                  }}
                 >
-                  Yadda saxla
+                  {savingSubAssigneeId === sub.id
+                    ? "Yadda saxlanır…"
+                    : savedSubAssigneeId === sub.id
+                      ? "Saxlanıldı ✓"
+                      : "Yadda saxla"}
                 </button>
               </div>
             </details>
@@ -2341,7 +2410,7 @@ function TaskSidePanel({
           <span className="tsp-sub-completed-arrow">
             {completedSubsOpen ? "▼" : "▶"}
           </span>
-          <span>İcra olunmuşlar</span>
+          <span>Tamamlanmış</span>
           <span className="tsp-sub-completed-badge">
             {completedSubs.length}
           </span>
@@ -3567,6 +3636,7 @@ function TaskSidePanel({
                       {
                         task.deadline
                       }
+                      {recurrenceLabelAz(task.recurrence) ? ` • ${recurrenceLabelAz(task.recurrence)}` : ""}
                     </span>
 
                   </div>
@@ -3870,7 +3940,7 @@ function TaskSidePanel({
                     title="İcraçının göndərdiyi tamamlanmanı qəbul etmirəm (düzəlişə qaytar)"
                     onClick={() => void handleRejectCompletion()}
                   >
-                    <FaTimes /> Qəbul etmirəm
+                    <FaTimes /> Qəbul etmə
                   </button>
                 )}
 
@@ -4067,6 +4137,19 @@ function TaskSidePanel({
                         )
                       }
                     />
+
+                    <select
+                      className="tsp-recurrence-select"
+                      value={recurrence}
+                      onChange={(e) => handleRecurrenceChange(e.target.value)}
+                      title="Təkrarlanma"
+                    >
+                      <option value="None">Təkrarlanmır</option>
+                      <option value="Daily">Hər gün</option>
+                      <option value="Weekly">Hər həftə</option>
+                      <option value="Monthly">Hər ay</option>
+                      <option value="Yearly">Hər il</option>
+                    </select>
 
                   </div>
 
@@ -4450,7 +4533,7 @@ function TaskSidePanel({
                     title="İcraçının göndərdiyi tamamlanmanı qəbul etmirəm (düzəlişə qaytar)"
                     onClick={() => void handleRejectCompletion()}
                   >
-                    <FaTimes /> Qəbul etmirəm
+                    <FaTimes /> Qəbul etmə
                   </button>
                 )}
 
@@ -4608,6 +4691,7 @@ function TaskSidePanel({
                       {
                         deadline
                       }
+                      {recurrenceLabelAz(recurrence) ? ` • ${recurrenceLabelAz(recurrence)}` : ""}
                     </span>
 
                   </div>
@@ -4806,7 +4890,7 @@ function TaskSidePanel({
                 title="İcraçının göndərdiyi tamamlanmanı qəbul etmirəm (düzəlişə qaytar)"
                 onClick={() => void handleRejectCompletion()}
               >
-                <FaTimes /> Qəbul etmirəm
+                <FaTimes /> Qəbul etmə
               </button>
             )}
 
@@ -5035,6 +5119,19 @@ function TaskSidePanel({
                       )
                     }
                   />
+
+                  <select
+                    className="tsp-recurrence-select"
+                    value={recurrence}
+                    onChange={(e) => handleRecurrenceChange(e.target.value)}
+                    title="Təkrarlanma"
+                  >
+                    <option value="None">Təkrarlanmır</option>
+                    <option value="Daily">Hər gün</option>
+                    <option value="Weekly">Hər həftə</option>
+                    <option value="Monthly">Hər ay</option>
+                    <option value="Yearly">Hər il</option>
+                  </select>
 
                 </div>
 

@@ -110,6 +110,7 @@ export interface NewTask {
   assignees: AssigneeStatus[]
   currentAssignees?: AssigneeStatus[]
   deadline: string
+  recurrence?: string
   files: FileData[]
   createdAt: string
   isCompleted: boolean
@@ -142,6 +143,7 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
   const [note, setNote] = useState('')
   const [selectedLogins, setSelectedLogins] = useState<string[]>([])
   const [deadline, setDeadline] = useState('')
+  const [recurrence, setRecurrence] = useState('None')
   const [files, setFiles] = useState<FileData[]>([])
   const [users, setUsers] = useState<User[]>([])
   const [error, setError] = useState('')
@@ -167,6 +169,7 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
       setNote('')
       setSelectedLogins([])
       setDeadline('')
+      setRecurrence('None')
       setFiles([])
       setError('')
       setIsUrgent(false)
@@ -232,6 +235,7 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
       creatorLogin: currentUser.login,
       assignees: assigneeStatuses,
       deadline,
+      recurrence,
       files,
       createdAt: new Date().toLocaleString('az-AZ'),
       isCompleted: false,
@@ -285,6 +289,20 @@ function TaskModal({ isOpen, onClose, currentUser, onSave }: TaskModalProps) {
                 value={deadline}
                 onChange={e => setDeadline(e.target.value)}
               />
+            </div>
+
+            <div className="task-form-group">
+              <label>Təkrarlanma</label>
+              <select
+                value={recurrence}
+                onChange={e => setRecurrence(e.target.value)}
+              >
+                <option value="None">Təkrarlanmır</option>
+                <option value="Daily">Hər gün</option>
+                <option value="Weekly">Hər həftə</option>
+                <option value="Monthly">Hər ay</option>
+                <option value="Yearly">Hər il</option>
+              </select>
             </div>
 
             <div className="task-form-group">

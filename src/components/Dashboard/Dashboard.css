@@ -23,9 +23,9 @@ button { -webkit-tap-highlight-color: transparent; }
   --todo-danger: #d13438;
   --todo-main-gradient: linear-gradient(160deg, #7f93e6 0%, #6a7fd8 40%, #5468c6 100%);
   --sidebar-width: 260px;
-  --add-strip-height: 100px;
+  --add-strip-height: 60px;
   --add-strip-padding-x: 20px;
-  --add-strip-padding-top: 16px;
+  --add-strip-padding-top: 0px;
   --task-radius: 7px;
 }
 
@@ -186,7 +186,7 @@ button { -webkit-tap-highlight-color: transparent; }
   height: 40px;
   gap: 4px;
   min-width: 0;
-  flex-shrink: 0;
+  flex-shrink: 1;
   margin-left: 20px;
 }
 
@@ -266,6 +266,10 @@ button { -webkit-tap-highlight-color: transparent; }
   padding: 0 14px;
   box-sizing: border-box;
   width: 240px;
+  /* Dar ekranda qutu ətrafdakı elementlərin altına girməsin deyə
+     lazım olduqda kiçilə bilir (min-width: 0 input-un da daralmasına icazə verir). */
+  flex: 0 1 240px;
+  min-width: 0;
   transition: border-color 0.2s, background 0.2s;
   margin-left: auto;
 }
@@ -280,6 +284,8 @@ button { -webkit-tap-highlight-color: transparent; }
 }
 .baslig-search {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   background: none;
   border: none;
   outline: none;
@@ -300,7 +306,7 @@ button { -webkit-tap-highlight-color: transparent; }
   flex-direction: column;
   min-height: 0;
   margin: 0;
-  padding: 24px 20px 0;
+  padding: 12px 20px 0;
   overflow: visible;
   overflow-x: clip;
   background: transparent;
@@ -314,7 +320,7 @@ button { -webkit-tap-highlight-color: transparent; }
   flex-direction: column;
   min-height: 0;
   max-height: 100%;
-  padding-bottom: 4px;
+  padding-bottom: 0;
 }
 .tasks-scroll::-webkit-scrollbar { width: 6px; }
 .tasks-scroll::-webkit-scrollbar-track { background: transparent; }
@@ -718,12 +724,10 @@ button { -webkit-tap-highlight-color: transparent; }
   font-weight: 700;
 }
 
-.icraci-chain-arrow.long-arrow {
-  flex: 0 0 auto;
-  width: 40px;
-  height: 14px;
-  color: var(--text-muted);
-  overflow: visible;
+/* Gizlədilmiş özündən sonrakı addım — ox deyil, boşluq işarəsi (əvvəlki
+   çipin yönləndirdiyi təəssüratı yaranmasın deyə) */
+.icraci-chain-separator.gap-separator {
+  letter-spacing: 2px;
 }
 
 .icraci-chain-arrow line,
@@ -924,18 +928,29 @@ button { -webkit-tap-highlight-color: transparent; }
   100% { opacity: 0; min-height: 0; height: 0; padding: 0 !important; overflow: hidden; }
 }
 
-/* COMPLETED SECTION */
+/* COMPLETED SECTION — hündürlüyü və aralarındakı məsafələr tapşırıq
+   kartları ilə eyni (min-height 48px, ara məsafəsi 4px) */
 .completed-section {
   display: flex;
   flex-direction: column;
-  margin-top: 16px;
+  /* Tapşırıq kartları ilə eyni ara (4px): əvvəlki kartın margin-bottom-u
+     kifayətdir, əlavə margin-top yoxdur */
+  margin-top: 0;
+  /* Alt ara (bağlı vəziyyətdə): "Tapşırıq əlavə et" kartına qədər 4px */
+  margin-bottom: 4px;
   flex-shrink: 0;
+}
+.completed-section:has(.completed-list) {
+  /* Açıq vəziyyətdə son tamamlanmış kartın öz margin-bottom-u (4px) kifayətdir */
+  margin-bottom: 0;
 }
 .completed-toggle {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 16px;
+  min-height: 48px;
+  padding: 0 16px;
+  box-sizing: border-box;
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
@@ -945,6 +960,10 @@ button { -webkit-tap-highlight-color: transparent; }
   border: 1px solid rgba(255, 255, 255, 0.15);
   position: relative;
   user-select: none;
+  min-width: 0;
+}
+.completed-toggle > span {
+  flex-shrink: 0;
 }
 .completed-toggle:hover {
   background: rgba(255, 255, 255, 0.16);
@@ -966,7 +985,8 @@ button { -webkit-tap-highlight-color: transparent; }
 .completed-list {
   display: flex;
   flex-direction: column;
-  margin-top: 8px;
+  /* "Tamamlanmış" çubuğu ilə ilk tamamlanmış kart arasındakı ara: 4px */
+  margin-top: 4px;
 }
 .completed-date {
   font-size: 11px;
@@ -1218,16 +1238,6 @@ button { -webkit-tap-highlight-color: transparent; }
 
 .dark-mode .quick-add-row-inline .quick-add-icon {
   color: #858585;
-}
-
-/* EMPTY */
-.empty-message {
-  text-align: center;
-  color: rgba(255, 255, 255, 0.75);
-  font-size: 13px;
-  padding: 40px 0;
-  font-style: italic;
-  margin: 0;
 }
 
 /* NOTES */
@@ -2166,6 +2176,7 @@ button { -webkit-tap-highlight-color: transparent; }
 /* RESPONSIVE */
 @media (max-width: 1100px) {
   :root { --add-strip-padding-x: 20px; }
+  .baslig-search-wrapper { width: 180px; flex-basis: 180px; }
   .content { padding-left: 20px; padding-right: 20px; padding-bottom: 0; }
   .baslig-sira { padding-left: 20px; padding-right: 20px; }
 }
@@ -2173,8 +2184,8 @@ button { -webkit-tap-highlight-color: transparent; }
   :root { --sidebar-width: 220px; --add-strip-padding-x: 12px; }
   .baslig-sira { height: 68px; min-height: 68px; padding: 0 12px; gap: 10px; }
   .baslig-sira h2 { font-size: 20px; }
-  .baslig-search-wrapper { width: 160px; padding: 5px 10px; }
-  .content { min-height: 0; padding: 18px 12px 0; }
+  .baslig-search-wrapper { width: 160px; flex-basis: 160px; padding: 5px 10px; }
+  .content { min-height: 0; padding: 12px 12px 0; }
   .task-item { min-height: 46px; padding: 0 14px 0 8px; }
   .task-title { font-size: 14px; }
 
@@ -2204,8 +2215,8 @@ button { -webkit-tap-highlight-color: transparent; }
   .baslig-sira { padding-left: 10px; padding-right: 10px; }
   .baslig-sira h2 { font-size: 17px; }
   .page-title-icon { font-size: 12px; }
-  .baslig-search-wrapper { width: 120px; }
-  .content { padding: 15px 10px 0; }
+  .baslig-search-wrapper { width: 120px; flex-basis: 120px; }
+  .content { padding: 10px 10px 0; }
   .task-item { min-height: 42px; padding: 0 12px 0 8px; }
   .checkbox-wrapper { width: 24px; height: 24px; margin-right: 0; }
   .checkbox-icon { font-size: 18px; }
@@ -3731,7 +3742,7 @@ body.dark-mode .global-hamburger-btn:hover {
   color: var(--text-muted);
 }
 
-/* Tamamlanıb və hələ görülməyib — qalın + qırmızı vurğu */
+/* Tamamlanıb və hələ görülməyib — qırmızı vurğu (bold deyil) */
 .task-sub.unseen {
   background: rgba(229, 37, 42, 0.08);
   padding: 2px 6px 2px 4px;
@@ -3740,7 +3751,6 @@ body.dark-mode .global-hamburger-btn:hover {
 
 .task-sub.unseen .task-sub-name {
   text-decoration: none;
-  font-weight: 700;
   color: #c0272d;
 }
 
@@ -3793,7 +3803,6 @@ body.dark-mode .global-hamburger-btn:hover {
 /* Unseen olan alt-tapşırıq daha da görünən olsun */
 .task-sub.unseen .task-sub-name {
   text-decoration: none !important;
-  font-weight: 700;
   color: #c0272d;
 }
 

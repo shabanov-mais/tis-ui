@@ -109,7 +109,8 @@
 }
 
 .task-form-group input[type="text"],
-.task-form-group input[type="date"] {
+.task-form-group input[type="date"],
+.task-form-group select {
   width: 100%;
   padding: 10px 14px;
   border: 1px solid rgba(78, 205, 196, 0.15);
@@ -124,7 +125,8 @@
 }
 
 .task-form-group input[type="text"]:focus,
-.task-form-group input[type="date"]:focus {
+.task-form-group input[type="date"]:focus,
+.task-form-group select:focus {
   border-color: rgba(78, 205, 196, 0.4);
   background: rgba(255, 255, 255, 0.06);
 }

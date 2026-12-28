@@ -33,6 +33,7 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
   const [editTitle, setEditTitle] = useState('')
   const [editNote, setEditNote] = useState('')
   const [editDeadline, setEditDeadline] = useState('')
+  const [editRecurrence, setEditRecurrence] = useState('None')
   const [editFiles, setEditFiles] = useState<FileData[]>([])
   const [editAssignees, setEditAssignees] = useState<AssigneeStatus[]>([])
   const [allUsers, setAllUsers] = useState<User[]>([])
@@ -44,6 +45,7 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
       setEditTitle(task.title)
       setEditNote(task.note)
       setEditDeadline(task.deadline)
+      setEditRecurrence(task.recurrence || 'None')
       setEditFiles([...task.files])
       setEditAssignees([...task.assignees])
       setError('')
@@ -126,6 +128,7 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
       title: editTitle.trim(),
       note: editNote.trim(),
       deadline: editDeadline,
+      recurrence: editRecurrence,
       files: editFiles,
       assignees: editAssignees
     }
@@ -175,6 +178,20 @@ function EditTaskModal({ isOpen, onClose, task, currentUser, onSave }: EditTaskM
                 value={editDeadline}
                 onChange={e => setEditDeadline(e.target.value)}
               />
+            </div>
+
+            <div className="task-form-group">
+              <label>Təkrarlanma</label>
+              <select
+                value={editRecurrence}
+                onChange={e => setEditRecurrence(e.target.value)}
+              >
+                <option value="None">Təkrarlanmır</option>
+                <option value="Daily">Hər gün</option>
+                <option value="Weekly">Hər həftə</option>
+                <option value="Monthly">Hər ay</option>
+                <option value="Yearly">Hər il</option>
+              </select>
             </div>
 
             <div className="task-form-group">

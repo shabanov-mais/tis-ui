@@ -208,6 +208,31 @@ const mapTaskAssigneeDto = (a: any) => ({
   infoAcknowledgedAt: a.infoAcknowledgedAt ?? a.InfoAcknowledgedAt ?? undefined,
 });
 
+// TASK RECURRENCE — backend enum: sorğuda rəqəm, cavabda ad ("Weekly" və s.)
+export const RECURRENCE_NAMES = ["None", "Daily", "Weekly", "Monthly", "Yearly"] as const;
+export type TaskRecurrenceName = (typeof RECURRENCE_NAMES)[number];
+
+export const normalizeRecurrence = (value: any): TaskRecurrenceName => {
+  if (typeof value === "number") return RECURRENCE_NAMES[value] || "None";
+  return (RECURRENCE_NAMES as readonly string[]).includes(value) ? value : "None";
+};
+
+export const recurrenceToNumeric = (value: any): number => {
+  if (typeof value === "number") return value;
+  const index = (RECURRENCE_NAMES as readonly string[]).indexOf(value);
+  return index >= 0 ? index : 0;
+};
+
+export const recurrenceLabelAz = (value?: string | null): string => {
+  switch (value) {
+    case "Daily": return "Hər gün";
+    case "Weekly": return "Hər həftə";
+    case "Monthly": return "Hər ay";
+    case "Yearly": return "Hər il";
+    default: return "";
+  }
+};
+
 // TASK MAPPER — backend TaskResponseDto → frontend NewTask
 export const mapTaskDto = (dto: any) => ({
   id: (dto.Id || dto.id || "").toString(),
@@ -261,6 +286,7 @@ export const mapTaskDto = (dto: any) => ({
     dto.Deadline || dto.deadline
       ? new Date(dto.Deadline || dto.deadline).toISOString().split("T")[0]
       : "",
+  recurrence: normalizeRecurrence(dto.Recurrence ?? dto.recurrence),
   files: (dto.Files || dto.files || []).map((f: any) => ({
     name: f.FileName || f.fileName || "",
     size: Number(f.FileSize || f.fileSize || 0),
@@ -493,6 +519,7 @@ export const tasksAPI = {
       Deadline: task.deadline
         ? new Date(task.deadline + "T00:00:00").toISOString()
         : null,
+      Recurrence: recurrenceToNumeric(task.recurrence),
       Files: (task.files || []).map((f: any) => ({
         FileName: f.name,
         FileSize: f.size,
@@ -525,6 +552,7 @@ export const tasksAPI = {
       Deadline: data.deadline
         ? new Date(data.deadline + "T00:00:00").toISOString()
         : null,
+      Recurrence: recurrenceToNumeric(data.recurrence),
       Files: (data.files || []).map((f: any) => ({
         FileName: f.name,
         FileSize: f.size,
