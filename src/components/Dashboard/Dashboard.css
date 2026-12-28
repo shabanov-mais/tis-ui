@@ -421,72 +421,6 @@ button { -webkit-tap-highlight-color: transparent; }
   pointer-events: none;
 }
 .checkbox-wrapper:has(.clickable-check):hover::after { opacity: 1; }
-.checkbox-wrapper.approval-hover {
-  width: 56px;
-  /* Idle: 56 - 24 = 32 matches ordinary rows (28px wrapper + 4px margin),
-     so the title stays in the same column. On hover/focus the margin grows
-     (below), pushing the title right to make room for the action buttons
-     instead of letting them overlap it. */
-  margin-right: -24px;
-  transition: margin-right 0.15s ease;
-}
-.checkbox-wrapper.approval-hover:hover,
-.checkbox-wrapper.approval-hover:focus-within {
-  margin-right: 4px;
-}
-.checkbox-wrapper.approval-hover > .checkbox-icon {
-  position: absolute;
-  left: 5px;
-}
-.checkbox-wrapper.approval-hover::after {
-  display: none;
-}
-.checkbox-wrapper.approval-hover:hover > .checkbox-icon.clickable-check,
-.checkbox-wrapper.approval-hover:focus-within > .checkbox-icon.clickable-check {
-  opacity: 0;
-}
-.task-approval-hover-actions {
-  position: absolute;
-  top: 0;
-  /* First button stays centred on the idle circle icon (left: 5px + 9px). */
-  left: 2px;
-  width: 52px;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.15s ease;
-}
-.checkbox-wrapper.approval-hover:hover .task-approval-hover-actions,
-.checkbox-wrapper.approval-hover:focus-within .task-approval-hover-actions {
-  opacity: 1;
-  visibility: visible;
-}
-.task-approval-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 11px;
-}
-.task-approval-action.reject {
-  color: #b42318;
-  background: #fff0ed;
-  border-color: #f3c1bb;
-}
-.task-approval-action.approve {
-  color: #18794e;
-  background: #e8f7ed;
-  border-color: #b7e3c5;
-}
-.task-approval-action:hover { filter: brightness(0.95); }
 .clickable-check { cursor: pointer; }
 .checking-anim { color: var(--accent) !important; }
 .checkbox-icon.done { color: var(--accent) !important; }
@@ -767,6 +701,15 @@ button { -webkit-tap-highlight-color: transparent; }
   color: #9aa7c2;
 }
 
+
+/* İcraçılar arası ayırıcı — birbaşa təyinatda iki nöqtə */
+.icraci-chain-separator {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
 
 .icraci-chain-arrow {
   flex: 0 0 auto;
@@ -2265,7 +2208,6 @@ button { -webkit-tap-highlight-color: transparent; }
   .content { padding: 15px 10px 0; }
   .task-item { min-height: 42px; padding: 0 12px 0 8px; }
   .checkbox-wrapper { width: 24px; height: 24px; margin-right: 0; }
-  .checkbox-wrapper.approval-hover { margin-right: -32px; }
   .checkbox-icon { font-size: 18px; }
   .task-star { font-size: 16px; }
   .task-deadline-badge { font-size: 11px; }

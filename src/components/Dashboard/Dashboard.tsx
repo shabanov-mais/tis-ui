@@ -278,7 +278,7 @@ function TaskPeopleChain({
   const peopleKey = people
     .map(
       (s) =>
-        `${s.login}:${s.status || ""}:${s._gapBefore ? 1 : 0}:${s._informational ? 1 : 0}:${s._isOriginator ? 1 : 0}:${s.isObserver ? 1 : 0}`,
+        `${s.login}:${s.status || ""}:${s._gapBefore ? 1 : 0}:${s._informational ? 1 : 0}:${s._isOriginator ? 1 : 0}:${s.isObserver ? 1 : 0}:${s._separator || ""}`,
     )
     .join("|");
 
@@ -328,28 +328,41 @@ function TaskPeopleChain({
     return count;
   })();
 
-  const renderArrow = (s: any) =>
-    s._gapBefore ? (
-      <svg
-        className="icraci-chain-arrow long-arrow"
-        viewBox="0 0 40 14"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <line x1="1" y1="7" x2="37" y2="7" />
-        <polyline points="32,2.5 37.5,7 32,11.5" />
-      </svg>
-    ) : (
-      <svg
-        className="icraci-chain-arrow short-arrow"
-        viewBox="0 0 18 14"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <line x1="1" y1="7" x2="15" y2="7" />
-        <polyline points="11,2.5 15.5,7 11,11.5" />
-      </svg>
+  // İcraçılar arası ayırıcı: birbaşa təyinatda iki nöqtə, yönləndirmə
+  // addımında ox (kimdən kimə); özü gizlədilmiş boşluqdan sonra uzun ox.
+  const renderSeparator = (s: any) => {
+    if (s._separator === "long-arrow") {
+      return (
+        <svg
+          className="icraci-chain-arrow long-arrow"
+          viewBox="0 0 40 14"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <line x1="1" y1="7" x2="37" y2="7" />
+          <polyline points="32,2.5 37.5,7 32,11.5" />
+        </svg>
+      );
+    }
+    if (s._separator === "arrow") {
+      return (
+        <svg
+          className="icraci-chain-arrow short-arrow"
+          viewBox="0 0 18 14"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <line x1="1" y1="7" x2="15" y2="7" />
+          <polyline points="11,2.5 15.5,7 11,11.5" />
+        </svg>
+      );
+    }
+    return (
+      <span className="icraci-chain-separator" aria-hidden="true">
+        :
+      </span>
     );
+  };
 
   const renderChip = (s: any) => (
     <span
@@ -367,7 +380,7 @@ function TaskPeopleChain({
 
   const renderUnit = (s: any, i: number) => (
     <span className="people-unit" key={s.login} data-unit>
-      {showChain && i > 0 && renderArrow(s)}
+      {showChain && i > 0 && renderSeparator(s)}
       {renderChip(s)}
     </span>
   );
@@ -1208,57 +1221,6 @@ function Dashboard({
     }
   };
 
-  // ✓/× işarələri yaradana və tamamlanmanı təhvil verənin birbaşa
-  // göndərəninə görünür. Yaradıcının öz hüququ saxlanılır; lakin
-  // istifadəçi tapşırığı yaradıcısından doğrudan aldıqda və sonra
-  // başqa şəxse yönləndirsə, o yönləndiricinin təyin etdiyi şəxsin
-  // tamamlanmasını rədyar etmək hüququnu yoxdur (məs. N.Kərimov
-  // → C.Allahverdiyev → Q.Ismayilova zincərində C.Allahverdiyev-də
-  // ✓/× görünməməlidir).
-  const isDirectRecipientOfCreator = (task: NewTask) =>
-    (task.routingHistory ?? []).some(
-      (step) =>
-        step.fromLogin?.toLowerCase() === task.creatorLogin?.toLowerCase() &&
-        step.recipients.some(
-          (r) => r.login?.toLowerCase() === currentUser.login?.toLowerCase(),
-        ),
-    );
-
-  const canReviewTaskCompletion = (task: NewTask) => {
-    if (task.completionApprovalStatus !== "AwaitingApproval") return false;
-    if (task.creatorLogin === currentUser.login) return true;
-    const submittedById = task.completionSubmittedById;
-    if (!submittedById) return false;
-    if (isDirectRecipientOfCreator(task)) return false;
-    return (task.routingHistory ?? []).some(
-      (step) =>
-        step.fromLogin === currentUser.login &&
-        step.recipients.some(
-          (r) => r.userId?.toLowerCase() === submittedById.toLowerCase(),
-        ),
-    );
-  };
-
-  const handleTaskCompletionReview = async (
-    e: React.MouseEvent,
-    task: NewTask,
-    approve: boolean,
-  ) => {
-    e.stopPropagation();
-    if (!canReviewTaskCompletion(task)) return;
-
-    setCheckingTaskId(task.id);
-    try {
-      const updatedTask = await tasksAPI.reviewCompletion(task.id, approve);
-      setMyTasks((prev) => prev.map((item) => item.id === updatedTask.id ? updatedTask : item));
-      setSidePanelTask((current) => current?.id === updatedTask.id ? updatedTask : current);
-    } catch (error) {
-      void appAlert(error instanceof Error ? error.message : "Tapşırıq təsdiqlənmədi.");
-    } finally {
-      setCheckingTaskId(null);
-    }
-  };
-
   const handleToggleNote = (
     e: React.MouseEvent,
     id: string,
@@ -1942,6 +1904,8 @@ function Dashboard({
       _informational?: boolean;
       _gapBefore?: boolean;
       _isOriginator?: boolean;
+      _delegatedByLogin?: string;
+      _separator?: "colon" | "arrow" | "long-arrow";
     }[] = [];
     if (task.routingHistory) {
       // Zəncir göndərəndən başlayır — yaradıcı birbaşa təyin edibsə də
@@ -1982,6 +1946,7 @@ function Dashboard({
             };
           chainPeople.push({
             ...person,
+            _delegatedByLogin: step.fromLogin,
             _informational:
               currentUser.role === "Admin" && recipientCount > 0,
           });
@@ -1990,6 +1955,34 @@ function Dashboard({
       }
     }
     const showChain = chainPeople.length > 1;
+
+    // Zəncir yönləndirmə ağacının DFS sırası ilə düzülür ki, hər icraçının
+    // göndərəni ondan əvvəlki çiplardə görünsün (Allahverdiyev : İsmayılova
+    // → Sabanov : Aslanova kimi) — əks halda hamısı ilk verəndən gəlmiş
+    // kimi görünür.
+    {
+      const byLogin = new Map(chainPeople.map((p) => [p.login, p]));
+      const childrenOf = new Map<string, typeof chainPeople>();
+      for (const person of chainPeople) {
+        const delegator = person._delegatedByLogin;
+        if (!delegator || delegator === person.login || !byLogin.has(delegator)) continue;
+        const siblings = childrenOf.get(delegator) ?? [];
+        siblings.push(person);
+        childrenOf.set(delegator, siblings);
+      }
+      const ordered: typeof chainPeople = [];
+      const visited = new Set<string>();
+      const visit = (person: (typeof chainPeople)[number]) => {
+        if (visited.has(person.login)) return;
+        visited.add(person.login);
+        ordered.push(person);
+        for (const child of childrenOf.get(person.login) ?? []) visit(child);
+      };
+      const root = chainPeople.find((p) => p._isOriginator) || chainPeople[0];
+      if (root) visit(root);
+      for (const person of chainPeople) visit(person);
+      chainPeople.splice(0, chainPeople.length, ...ordered);
+    }
 
     // İstifadəçi özünü zəncirdə görmür (birbaşa verilən taskda da).
     // Özündən sonrakı adama ötürən varsa, boşluq uzun SVG oxla göstərilir.
@@ -2013,6 +2006,24 @@ function Dashboard({
       chainPeople.shift();
     }
 
+    // Ayırıcı hər çipin özündən əvvəlki ilə əlaqəsini göstərir: birbaşa
+    // yönləndirmə (göndərən dərhal əvvəlki çipdir) oxla, eyni göndərənin
+    // icraçıları — yaradıcının birbaşa təyinatları da daxil — iki nöqtə
+    // ilə ayrılır. Göndərəni gizlədilmiş özü olan çipə gələn ayırıcı isə
+    // boşluğu bildirən uzun oxdur.
+    for (let i = 1; i < chainPeople.length; i++) {
+      const prev = chainPeople[i - 1];
+      const person = chainPeople[i];
+      person._separator =
+        person._gapBefore &&
+        person._delegatedByLogin === currentUser.login
+          ? "long-arrow"
+          : person._delegatedByLogin &&
+              person._delegatedByLogin === prev.login &&
+              person._delegatedByLogin !== task.creatorLogin
+            ? "arrow"
+            : "colon";
+    }
 
     let people: any[] = showChain
       ? chainPeople
@@ -2740,18 +2751,8 @@ function Dashboard({
                       >
                         <div className="task-header">
                           <div
-                            className={`checkbox-wrapper${
-                              canReviewTaskCompletion(task)
-                                ? " approval-hover"
-                                : ""
-                            }`}
-                            onClick={(e) => {
-                              if (canReviewTaskCompletion(task)) {
-                                e.stopPropagation();
-                                return;
-                              }
-                              handleCheckboxClick(e, task);
-                            }}
+                            className="checkbox-wrapper"
+                            onClick={(e) => handleCheckboxClick(e, task)}
                             onDoubleClick={(
                               e,
                             ) =>
@@ -2761,30 +2762,6 @@ function Dashboard({
                             {checkingTaskId ===
                             task.id ? (
                               <FaCheckCircle className="checkbox-icon checking-anim" />
-                            ) : canReviewTaskCompletion(task) ? (
-                              <>
-                                <FaRegCircle className="checkbox-icon clickable-check" />
-                                <div className="task-approval-hover-actions">
-                                  <button
-                                    type="button"
-                                    className="task-approval-action approve"
-                                    title="Təsdiqlə"
-                                    aria-label="Təsdiqlə"
-                                    onClick={(e) => handleTaskCompletionReview(e, task, true)}
-                                  >
-                                    <FaCheck />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="task-approval-action reject"
-                                    title="Düzəlişə qaytar"
-                                    aria-label="Düzəlişə qaytar"
-                                    onClick={(e) => handleTaskCompletionReview(e, task, false)}
-                                  >
-                                    <FaTimes />
-                                  </button>
-                                </div>
-                              </>
                             ) : (
                               <FaRegCircle
                                 className={`checkbox-icon${

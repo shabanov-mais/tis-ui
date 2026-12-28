@@ -404,6 +404,31 @@ function TaskSidePanel({
     task.completionApprovalStatus === "AwaitingApproval" &&
     (!task.completionSubmittedById || task.completionSubmittedById === currentUser.id);
 
+  // Tamamlanma təsdiq gözləyirsə, yaradan (və tamamlanmanı təhvil verənin
+  // birbaşa göndərəni) icraçının göndərdiyini qəbul etməyə bilər. Yaradıcısından
+  // birbaşa alan yönləndirici istisnadır — Dashboard-dakı köhnə ✓/× qaydası ilə eyni.
+  const isDirectRecipientOfCreator = (task.routingHistory ?? []).some(
+    (step) =>
+      step.fromLogin?.toLowerCase() === task.creatorLogin?.toLowerCase() &&
+      step.recipients.some(
+        (r) => r.login?.toLowerCase() === currentUser.login?.toLowerCase(),
+      ),
+  );
+  const canReviewTaskCompletion =
+    task.completionApprovalStatus === "AwaitingApproval" &&
+    (isOwner ||
+      (!isDirectRecipientOfCreator &&
+        !!task.completionSubmittedById &&
+        (task.routingHistory ?? []).some(
+          (step) =>
+            step.fromLogin === currentUser.login &&
+            step.recipients.some(
+              (r) =>
+                r.userId?.toLowerCase() ===
+                task.completionSubmittedById?.toLowerCase(),
+            ),
+        )));
+
   // Mənim bütün yönləndirmələrimin ünvanları — delegation panelində
   // seçilmiş kimi qalır, klikləsə həmin şəxs üçün geri götürülür
   // (sonrakı addımlar buna mane olmur).
@@ -1401,6 +1426,20 @@ function TaskSidePanel({
       tasksAPI.addComment(task.id, revertMsg.text).catch(() => {});
     } catch (error) {
       void appAlert(error instanceof Error ? error.message : "Tamamlanma geri götürülmədi.");
+    }
+  };
+
+  // Tapşırığı təyin edən şəxs icraçının göndərdiyi tamamlanmanı qəbul etmir —
+  // tapşırıq düzəliş üçün icraçıya qaytarılır (backend: reviewCompletion(false)).
+  const handleRejectCompletion = async () => {
+    if (!canReviewTaskCompletion) return;
+    if (!(await appConfirm("İcraçının göndərdiyi tamamlanmanı qəbul etmirsiniz? Tapşırıq düzəliş üçün icraçıya qaytarılacaq."))) return;
+
+    try {
+      const updated = await tasksAPI.reviewCompletion(task.id, false);
+      onUpdateTask(updated);
+    } catch (error) {
+      void appAlert(error instanceof Error ? error.message : "Tamamlanma qəbul edilmədi.");
     }
   };
 
@@ -3764,6 +3803,17 @@ function TaskSidePanel({
                   <FaCheckDouble /> Tamamla
                 </button>
 
+                {canReviewTaskCompletion && (
+                  <button
+                    type="button"
+                    className="tsp-icra-header-btn reject-completion"
+                    title="İcraçının göndərdiyi tamamlanmanı qəbul etmirəm (düzəlişə qaytar)"
+                    onClick={() => void handleRejectCompletion()}
+                  >
+                    <FaTimes /> Qəbul etmirəm
+                  </button>
+                )}
+
                 <button
                   type="button"
                   className={`tsp-icra-header-btn${canWithdrawCompletion ? " revert" : " revert-passiv"}`}
@@ -4333,6 +4383,17 @@ function TaskSidePanel({
                   <FaCheckDouble /> Tamamla
                 </button>
 
+                {canReviewTaskCompletion && (
+                  <button
+                    type="button"
+                    className="tsp-icra-header-btn reject-completion"
+                    title="İcraçının göndərdiyi tamamlanmanı qəbul etmirəm (düzəlişə qaytar)"
+                    onClick={() => void handleRejectCompletion()}
+                  >
+                    <FaTimes /> Qəbul etmirəm
+                  </button>
+                )}
+
                 <button
                   type="button"
                   className={`tsp-icra-header-btn${canWithdrawCompletion ? " revert" : " revert-passiv"}`}
@@ -4673,6 +4734,17 @@ function TaskSidePanel({
                 onClick={() => void handleDirectComplete()}
               >
                 <FaCheckDouble /> Tamamla
+              </button>
+            )}
+
+            {canReviewTaskCompletion && (
+              <button
+                type="button"
+                className="tsp-icra-header-btn reject-completion"
+                title="İcraçının göndərdiyi tamamlanmanı qəbul etmirəm (düzəlişə qaytar)"
+                onClick={() => void handleRejectCompletion()}
+              >
+                <FaTimes /> Qəbul etmirəm
               </button>
             )}
 
