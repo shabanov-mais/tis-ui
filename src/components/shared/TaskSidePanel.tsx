@@ -226,6 +226,19 @@ function TaskSidePanel({
   const [completedSubsOpen, setCompletedSubsOpen] =
     useState(false);
 
+  // Üzərinə kliklənib böyüdülmüş alt tapşırıq — tam mətn bir neçə sətirdə oxunur.
+  const [expandedSubId, setExpandedSubId] =
+    useState<string | null>(null);
+
+  // Əsas tapşırığın adına kliklənəndə böyüdülmüş başlıq — tam mətn görünür.
+  const [taskTitleExpanded, setTaskTitleExpanded] =
+    useState(false);
+
+  useEffect(() => {
+    setExpandedSubId(null);
+    setTaskTitleExpanded(false);
+  }, [task.id]);
+
   const [allUsers, setAllUsers] =
     useState<User[]>([]);
 
@@ -2155,7 +2168,7 @@ function TaskSidePanel({
                 ? " not-mine"
                 : " unassigned"
             : ""
-        }`}
+        }${expandedSubId === sub.id ? " expanded" : ""}`}
       >
         {renderSubTaskCheck(sub)}
 
@@ -2168,39 +2181,50 @@ function TaskSidePanel({
         {variant === "full" ? (
           <div className="tsp-sub-title-group">
             {editingSubTaskId === sub.id ? (
-              <input
-                className="tsp-sub-edit-input"
+              <textarea
+                className="tsp-sub-edit-input tsp-sub-edit-textarea"
                 value={editingSubTaskTitle}
                 onChange={(e) => setEditingSubTaskTitle(e.target.value)}
                 onBlur={saveSubTaskTitle}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") saveSubTaskTitle();
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    saveSubTaskTitle();
+                  }
                   if (e.key === "Escape") {
                     setEditingSubTaskId(null);
                     setEditingSubTaskTitle("");
                   }
                 }}
                 autoFocus
+                rows={1}
+                ref={(el) => {
+                  if (!el) return;
+                  el.style.height = "auto";
+                  el.style.height = `${el.scrollHeight}px`;
+                }}
               />
             ) : (
-              <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
+              <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}${expandedSubId === sub.id ? " expanded" : ""}`} onClick={(e) => { e.stopPropagation(); setExpandedSubId((prev) => (prev === sub.id ? null : sub.id)); }}>
                 {sub.title}
               </span>
             )}
           </div>
         ) : (
-          <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
+          <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}${expandedSubId === sub.id ? " expanded" : ""}`} onClick={(e) => { e.stopPropagation(); setExpandedSubId((prev) => (prev === sub.id ? null : sub.id)); }}>
             {sub.title}
           </span>
         )}
 
-        {variant === "executor" && !mine && !hasAssignee && (
-          <span className="tsp-sub-owner-badge unassigned">
-            İcraçı təyin edilməyib
-          </span>
-        )}
+        {variant !== "simple" && (
+          <div className="tsp-sub-controls">
+            {variant === "executor" && !mine && !hasAssignee && (
+              <span className="tsp-sub-owner-badge unassigned">
+                İcraçı təyin edilməyib
+              </span>
+            )}
 
-        {variant !== "simple" && renderSubTaskApprovalControls(sub)}
+            {renderSubTaskApprovalControls(sub)}
 
         {variant === "full" &&
           isOwner &&
@@ -2266,11 +2290,13 @@ function TaskSidePanel({
             </details>
           ) : null)}
 
-        {variant === "full" && (
-          <FaTimes
-            className="tsp-sub-del"
-            onClick={() => deleteSubTask(sub.id)}
-          />
+            {variant === "full" && (
+              <FaTimes
+                className="tsp-sub-del"
+                onClick={() => deleteSubTask(sub.id)}
+              />
+            )}
+          </div>
         )}
       </div>
     );
@@ -3413,8 +3439,9 @@ function TaskSidePanel({
               </div>
 
               <h3
-                className="tsp-name"
+                className={`tsp-name${taskTitleExpanded ? " expanded" : ""}`}
                 title={task.title}
+                onClick={() => setTaskTitleExpanded((prev) => !prev)}
                 style={{
                   textDecoration:
                     "line-through",
@@ -3696,27 +3723,29 @@ function TaskSidePanel({
               <div className="tsp-checkbox" />
 
               {editingName ? (
-                <input
-                  className="tsp-name-input"
+                <textarea
+                  className="tsp-name-input tsp-name-textarea"
                   title={task.title}
-                  value={
-                    taskName
-                  }
-                  onChange={(e) =>
-                    setTaskName(
-                      e.target
-                        .value,
-                    )
-                  }
-                  onBlur={
-                    handleNameSave
-                  }
-                  onKeyDown={(e) =>
-                    e.key ===
-                      "Enter" &&
-                    handleNameSave()
-                  }
+                  value={taskName}
+                  onChange={(e) => setTaskName(e.target.value)}
+                  onBlur={handleNameSave}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      handleNameSave();
+                    }
+                    if (e.key === "Escape") {
+                      setTaskName(task.title);
+                      setEditingName(false);
+                    }
+                  }}
                   autoFocus
+                  rows={1}
+                  ref={(el) => {
+                    if (!el) return;
+                    el.style.height = "auto";
+                    el.style.height = `${el.scrollHeight}px`;
+                  }}
                 />
               ) : (
                 <h3
@@ -4308,7 +4337,7 @@ function TaskSidePanel({
 
               <div className="tsp-checkbox" />
 
-              <h3 className="tsp-name" title={task.title}>
+              <h3 className={`tsp-name${taskTitleExpanded ? " expanded" : ""}`} title={task.title} onClick={() => setTaskTitleExpanded((prev) => !prev)}>
                 {
                   task.title
                 }
@@ -4683,28 +4712,30 @@ function TaskSidePanel({
               />
 
               {editingName ? (
-                <input
-                  className="tsp-name-input"
+                <textarea
+                  className="tsp-name-input tsp-name-textarea"
                   title={task.title}
-                value={
-                  taskName
-                }
-                onChange={(e) =>
-                  setTaskName(
-                    e.target
-                      .value,
-                  )
-                }
-                onBlur={
-                  handleNameSave
-                }
-                onKeyDown={(e) =>
-                  e.key ===
-                    "Enter" &&
-                  handleNameSave()
-                }
-                autoFocus
-              />
+                  value={taskName}
+                  onChange={(e) => setTaskName(e.target.value)}
+                  onBlur={handleNameSave}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      handleNameSave();
+                    }
+                    if (e.key === "Escape") {
+                      setTaskName(task.title);
+                      setEditingName(false);
+                    }
+                  }}
+                  autoFocus
+                  rows={1}
+                  ref={(el) => {
+                    if (!el) return;
+                    el.style.height = "auto";
+                    el.style.height = `${el.scrollHeight}px`;
+                  }}
+                />
             ) : (
                 <h3
                   className="tsp-name"
