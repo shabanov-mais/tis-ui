@@ -226,6 +226,28 @@ function TaskSidePanel({
   const [completedSubsOpen, setCompletedSubsOpen] =
     useState(false);
 
+  // Açılış anındakı oxunmamış alt tapşırıqlar — panelin özündə qırmızı vurğu
+  // bu snapshot-dan görünür; tapşırıq açılanda backend/Dashboard təmizlənsə də
+  // subtask genişləndirilənə qədər paneldə qırmızı qalır.
+  const collectUnseenSubIds = (t: NewTask): Set<string> =>
+    new Set(
+      (t.subTasks ?? [])
+        .filter(
+          (s) =>
+            Array.isArray(s.unreadByLogins) &&
+            s.unreadByLogins.includes(currentUser.login),
+        )
+        .map((s) => s.id),
+    );
+
+  const [initialUnseenSubIds, setInitialUnseenSubIds] =
+    useState<Set<string>>(() =>
+      collectUnseenSubIds(task),
+    );
+
+  const [clearedUnseenSubIds, setClearedUnseenSubIds] =
+    useState<Set<string>>(new Set());
+
   // Üzərinə kliklənib böyüdülmüş alt tapşırıq — tam mətn bir neçə sətirdə oxunur.
   const [expandedSubId, setExpandedSubId] =
     useState<string | null>(null);
@@ -237,6 +259,8 @@ function TaskSidePanel({
   useEffect(() => {
     setExpandedSubId(null);
     setTaskTitleExpanded(false);
+    setInitialUnseenSubIds(collectUnseenSubIds(task));
+    setClearedUnseenSubIds(new Set());
   }, [task.id]);
 
   const [allUsers, setAllUsers] =
@@ -522,18 +546,10 @@ function TaskSidePanel({
     );
 
   /*
-   * =========================================================
-   * ALT TAPŞIRIQ BİLDİRİŞLƏRİNİ TƏMİZLƏ
-   * =========================================================
-   *
-   * İcraçı alt tapşırığı tamamlayanda:
-   *
-   *   sub.oxumamislar = ["sahibLogin"]
-   *
-   * Sahib taskı açanda həmin login silinməlidir.
-   *
-   * Əks halda Dashboard yenidən taskı render edəndə
-   * qırmızı nöqtəni göstərir.
+   * Tapşırıq açılanda cari istifadəçinin oxunmamış bildirişləri təmizlənir:
+   * əsas tapşırıq + ona təyin olunmuş alt tapşırıqlar. Backend markAsRead
+   * ilə də "görülüb" yazılır — yanıb-sönmə ilk girişdən sonra dayanır.
+   * Panelin özündə qırmızı vurğu açılış snapshot-ı ilə qalır.
    */
   const oldSubs =
     Array.isArray(
@@ -583,10 +599,6 @@ function TaskSidePanel({
     oldTaskUnread.length !==
     updatedTaskUnread.length;
 
-  /*
-   * Yalnız həqiqətən unread bildiriş
-   * varsa backend/local state yenilənir.
-   */
   if (
     taskUnreadChanged ||
     subUnreadChanged
@@ -605,29 +617,16 @@ function TaskSidePanel({
           false,
       };
 
-    /*
-     * Ümumi task bildirişini də markAsRead edirik.
-     */
-    if (
-      taskUnreadChanged
-    ) {
-      tasksAPI
-        .markAsRead(
-          task.id,
-        )
-        .catch(() => {});
-    }
+    tasksAPI
+      .markAsRead(
+        task.id,
+      )
+      .catch(() => {});
 
-    /*
-     * Ən vacib hissə:
-     *
-     * altTapsiriglar[].oxumamislar
-     * artıq cari istifadəçini saxlamır.
-     *
-     * Dashboard bunu backend-ə yazır.
-     */
     onUpdateTask(
       updatedTask,
+      false,
+      false,
     );
   }
 }, [
@@ -2139,6 +2138,27 @@ function TaskSidePanel({
     );
   };
 
+  /* Alt tapşırığı genişləndirmək = icraçı onu açdı: paneldəki qırmızı
+     snapshot vurğusu sönür (Dashboard/backend açılışda artıq təmizlənib). */
+  const toggleSubExpanded = (sub: SubTask) => {
+    const next = expandedSubId === sub.id ? null : sub.id;
+    setExpandedSubId(next);
+
+    if (next !== sub.id) return;
+
+    if (initialUnseenSubIds.has(sub.id)) {
+      setClearedUnseenSubIds((prev) => new Set(prev).add(sub.id));
+    }
+
+    // Panel açıq olanda sonradan təyin olunmuş subtasklar üçün də
+    const unread = Array.isArray(sub.unreadByLogins)
+      ? sub.unreadByLogins
+      : [];
+    if (unread.includes(currentUser.login)) {
+      tasksAPI.markSubTaskAsRead(task.id, sub.id).catch(() => {});
+    }
+  };
+
   /* =========================================================
      ALT TAPŞIRIQ SƏTRİ (bütün qollar üçün ortaq)
      variant: "simple" — yalnız oxu görünüşü; "executor" — icraçı
@@ -2156,6 +2176,9 @@ function TaskSidePanel({
       sub.assigneeLogin ||
       sub.assigneeName
     );
+    const unseen =
+      initialUnseenSubIds.has(sub.id) &&
+      !clearedUnseenSubIds.has(sub.id);
 
     return (
       <div
@@ -2168,7 +2191,9 @@ function TaskSidePanel({
                 ? " not-mine"
                 : " unassigned"
             : ""
-        }${expandedSubId === sub.id ? " expanded" : ""}`}
+        }${expandedSubId === sub.id ? " expanded" : ""}${
+          unseen ? " unseen" : ""
+        }`}
       >
         {renderSubTaskCheck(sub)}
 
@@ -2205,13 +2230,13 @@ function TaskSidePanel({
                 }}
               />
             ) : (
-              <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}${expandedSubId === sub.id ? " expanded" : ""}`} onClick={(e) => { e.stopPropagation(); setExpandedSubId((prev) => (prev === sub.id ? null : sub.id)); }}>
+              <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}${expandedSubId === sub.id ? " expanded" : ""}`} onClick={(e) => { e.stopPropagation(); toggleSubExpanded(sub); }}>
                 {sub.title}
               </span>
             )}
           </div>
         ) : (
-          <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}${expandedSubId === sub.id ? " expanded" : ""}`} onClick={(e) => { e.stopPropagation(); setExpandedSubId((prev) => (prev === sub.id ? null : sub.id)); }}>
+          <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}${expandedSubId === sub.id ? " expanded" : ""}`} onClick={(e) => { e.stopPropagation(); toggleSubExpanded(sub); }}>
             {sub.title}
           </span>
         )}
@@ -2388,9 +2413,15 @@ function TaskSidePanel({
                   result.submittedAt ||
                   result.SubmittedAt ||
                   new Date().toISOString(),
+                unreadByLogins: (s.unreadByLogins ?? []).filter(
+                  (login: string) =>
+                    login !== currentUser.login,
+                ),
               };
             },
           );
+
+        setClearedUnseenSubIds((prev) => new Set(prev).add(subId));
 
         const updatedTask:
           NewTask = {

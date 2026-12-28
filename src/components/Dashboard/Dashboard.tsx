@@ -884,47 +884,6 @@ function Dashboard({
     "Alt tapşırıq";
 
   /*
-   * Yaradıcı taskı açanda ona aid oxunmamış
-   * alt tapşırıq bildirişlərini silir.
-   */
-  const clearSubNotifs = (
-    task: NewTask,
-  ): NewTask => {
-    const subs: any[] =
-      (task as any).subTasks || [];
-
-    const has = subs.some((x) =>
-      Array.isArray(x.unreadByLogins) &&
-      x.unreadByLogins.includes(
-        currentUser.login,
-      ),
-    );
-
-    if (!has) {
-      return task;
-    }
-
-    return {
-      ...task,
-      subTasks: subs.map(
-        (x) => ({
-          ...x,
-          unreadByLogins:
-            Array.isArray(
-              x.unreadByLogins,
-            )
-              ? x.unreadByLogins.filter(
-                  (l: string) =>
-                    l !==
-                    currentUser.login,
-                )
-              : [],
-        }),
-      ),
-    } as NewTask;
-  };
-
-  /*
    * Alt tapşırıq tamamlandıqda yaradıcıya
    * oxunmamış bildiriş qoyur.
    *
@@ -1006,17 +965,10 @@ function Dashboard({
   ) => {
     removeFlash(task.id);
 
-    const cleared =
-      clearSubNotifs(task);
-
-    if (cleared !== task) {
-      handleUpdateTask(
-        cleared,
-        true,
-      );
-    } else {
-      setSidePanelTask(task);
-    }
+    // Oxunmamış bildirişləri panelin öz effekti açıq task-dan təmizləyir
+    // (backend-ə də markAsRead ilə yazır) — panel açılış snapshot-ı ilə
+    // subtask qırmızısını göstərməyə davam edir.
+    setSidePanelTask(task);
   };
 
   useEffect(() => {
@@ -2059,6 +2011,14 @@ function Dashboard({
       task.unreadByLogins.includes(currentUser.login) &&
       (task.comments ?? []).some((c) => !c.isDeleted);
 
+    // Yeni təyin olunmuş və hələ açılmamış alt tapşırıqlar — çat ikonu
+    // yanıb-sönür; tapşırıq açılınca (panel) backend-də görülmüş sayılır.
+    const hasUnreadSubTasks = subs.some(
+      (s: any) =>
+        Array.isArray(s.unreadByLogins) &&
+        s.unreadByLogins.includes(currentUser.login),
+    );
+
     if (
       part ===
       "sub"
@@ -2097,7 +2057,6 @@ function Dashboard({
                   !!x.isCompleted;
 
                 const unseen =
-                  done &&
                   Array.isArray(
                     x.unreadByLogins,
                   ) &&
@@ -2122,7 +2081,9 @@ function Dashboard({
                     }`}
                     title={
                       unseen
-                        ? "Alt tapşırıq icra olundu (yeni)"
+                        ? done
+                          ? "Alt tapşırıq icra olundu (yeni)"
+                          : "Yeni alt tapşırıq təyin edildi"
                         : done
                           ? "Alt tapşırıq icra olundu"
                           : "Alt tapşırıq"
@@ -2236,16 +2197,16 @@ function Dashboard({
         <TaskPeopleChain people={people} showChain={showChain} />
 
         <span
-          className={`task-chat-icon${hasUnreadMessages ? " unread" : ""}`}
-          title={hasUnreadMessages ? "Yeni mesaj" : "Mesajlar"}
-          aria-label={hasUnreadMessages ? "Yeni mesaj" : "Mesajlar"}
+          className={`task-chat-icon${hasUnreadMessages || hasUnreadSubTasks ? " unread" : ""}`}
+          title={hasUnreadSubTasks ? "Yeni alt tapşırıq" : hasUnreadMessages ? "Yeni mesaj" : "Mesajlar"}
+          aria-label={hasUnreadSubTasks ? "Yeni alt tapşırıq" : hasUnreadMessages ? "Yeni mesaj" : "Mesajlar"}
           onClick={(e) => {
             e.stopPropagation();
             openTask(task);
           }}
           onDoubleClick={(e) => e.stopPropagation()}
         >
-          {hasUnreadMessages ? <FaComment /> : <FaRegComment />}
+          {hasUnreadMessages || hasUnreadSubTasks ? <FaComment /> : <FaRegComment />}
         </span>
 
         <span className="task-meta-divider" aria-hidden="true" />

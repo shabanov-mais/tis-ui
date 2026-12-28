@@ -330,6 +330,7 @@ export const mapTaskDto = (dto: any) => ({
     completedById: (s.CompletedById || s.completedById || "").toString() || undefined,
     completedByName: s.CompletedByName || s.completedByName || undefined,
     completedByLogin: s.CompletedByLogin || s.completedByLogin || undefined,
+    unreadByLogins: s.UnreadByLogins || s.unreadByLogins || [],
   })),
 });
 
@@ -603,6 +604,8 @@ export const tasksAPI = {
     request(`/tasks/${taskId}/comments/${commentId}`, { method: "DELETE" }),
   markAsRead: async (taskId: string) =>
     request(`/tasks/${taskId}/read`, { method: "POST" }),
+  markSubTaskAsRead: async (taskId: string, subTaskId: string) =>
+    request(`/tasks/${taskId}/subtasks/${subTaskId}/read`, { method: "POST" }),
   addSubTask: async (taskId: string, title: string) => {
     requireTaskGuid(taskId);
     return request(`/tasks/${taskId}/subtasks`, {

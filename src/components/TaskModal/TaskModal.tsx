@@ -81,6 +81,7 @@ export interface SubTask {
   completedById?: string
   completedByName?: string
   completedByLogin?: string
+  unreadByLogins?: string[]
 }
 export interface TaskRoutingHistoryStep {
   fromUserId: string
