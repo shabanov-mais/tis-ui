@@ -221,6 +221,11 @@ function TaskSidePanel({
   const [subTaskAssigneeSelection, setSubTaskAssigneeSelection] =
     useState<Record<string, string[]>>({});
 
+  // İcra olunmuş alt tapşırıqlar bölməsinin açıq/bağlı vəziyyəti
+  // (Dashboard-dakı completedOpen ilə eyni — default bağlı).
+  const [completedSubsOpen, setCompletedSubsOpen] =
+    useState(false);
+
   const [allUsers, setAllUsers] =
     useState<User[]>([]);
 
@@ -296,6 +301,11 @@ function TaskSidePanel({
   )
     ? task.subTasks
     : [];
+
+  // Aktiv alt tapşırıqlar əsas siyahıda, icra olunmuşlar ayrıca bölmədədir
+  // (əsas tapşırıqlardakı aktiv/tamamlanmış bölgüsü ilə eyni məntiq).
+  const activeSubs = subs.filter((sub) => !sub.isCompleted);
+  const completedSubs = subs.filter((sub) => sub.isCompleted);
 
   const getSubTaskAssignees = (
     sub: SubTask,
@@ -2077,6 +2087,183 @@ function TaskSidePanel({
     );
   };
 
+  /* =========================================================
+     ALT TAPŞIRIQ SƏTRİ (bütün qollar üçün ortaq)
+     variant: "simple" — yalnız oxu görünüşü; "executor" — icraçı
+     nişanı (təyin olunmayıb) + təsdiq düymələri; "full" — redaktə,
+     icraçı seçimi, silmə + təsdiq düymələri.
+     ========================================================= */
+  const renderSubTaskItem = (
+    sub: SubTask,
+    variant: "simple" | "executor" | "full",
+  ) => {
+    const mine =
+      variant === "executor" ? isMySubTask(sub) : false;
+    const hasAssignee = !!(
+      sub.assigneeId ||
+      sub.assigneeLogin ||
+      sub.assigneeName
+    );
+
+    return (
+      <div
+        key={sub.id}
+        className={`tsp-sub-item${sub.isCompleted ? " done" : ""}${
+          variant === "executor"
+            ? mine
+              ? " mine"
+              : hasAssignee
+                ? " not-mine"
+                : " unassigned"
+            : ""
+        }`}
+      >
+        {renderSubTaskCheck(sub)}
+
+        {sub.isCompleted && sub.completedByName && (
+          <span className="tsp-sub-completed-by">
+            {sub.completedByName}
+          </span>
+        )}
+
+        {variant === "full" ? (
+          <div className="tsp-sub-title-group">
+            {editingSubTaskId === sub.id ? (
+              <input
+                className="tsp-sub-edit-input"
+                value={editingSubTaskTitle}
+                onChange={(e) => setEditingSubTaskTitle(e.target.value)}
+                onBlur={saveSubTaskTitle}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") saveSubTaskTitle();
+                  if (e.key === "Escape") {
+                    setEditingSubTaskId(null);
+                    setEditingSubTaskTitle("");
+                  }
+                }}
+                autoFocus
+              />
+            ) : (
+              <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
+                {sub.title}
+              </span>
+            )}
+          </div>
+        ) : (
+          <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
+            {sub.title}
+          </span>
+        )}
+
+        {variant === "executor" && !mine && !hasAssignee && (
+          <span className="tsp-sub-owner-badge unassigned">
+            İcraçı təyin edilməyib
+          </span>
+        )}
+
+        {variant !== "simple" && renderSubTaskApprovalControls(sub)}
+
+        {variant === "full" &&
+          isOwner &&
+          editingSubTaskId !== sub.id && (
+            <FaPencilAlt
+              className="tsp-sub-edit"
+              onClick={() => startEditingSubTask(sub)}
+            />
+          )}
+
+        {variant === "full" &&
+          (isOwner ? (
+            <details className="tsp-sub-assignee-dropdown">
+              <summary
+                className={`tsp-sub-assignee${getSubTaskAssignees(sub).length ? " has-assignee" : ""}`}
+                title={getSubTaskAssignees(sub).map(a => a.name).join(", ") || "İcraçı seç"}
+              >
+                {getSubTaskAssignees(sub).length
+                  ? `${getSubTaskAssignees(sub).length} icraçı`
+                  : "İcraçı seç"}
+              </summary>
+              <div className="tsp-sub-assignee-options">
+                {people
+                  .filter(person => person.id && !person.isInformational)
+                  .map((person) => {
+                    const selected = getSubTaskAssigneeIds(sub)
+                      .includes(person.id!);
+                    return (
+                      <label
+                        key={person.id}
+                        className="tsp-sub-assignee-option"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          onChange={(e) => {
+                            const ids = getSubTaskAssigneeIds(sub);
+                            setSubTaskAssigneeSelection(previous => ({
+                              ...previous,
+                              [sub.id]: e.target.checked
+                                ? [...ids, person.id!]
+                                : ids.filter(id => id !== person.id),
+                            }));
+                          }}
+                        />
+                        <span>{person.fullName}</span>
+                      </label>
+                    );
+                  })}
+                <button
+                  type="button"
+                  className="tsp-sub-assignee-save"
+                  onClick={() =>
+                    assignSubTask(
+                      sub.id,
+                      getSubTaskAssigneeIds(sub),
+                    )
+                  }
+                >
+                  Yadda saxla
+                </button>
+              </div>
+            </details>
+          ) : null)}
+
+        {variant === "full" && (
+          <FaTimes
+            className="tsp-sub-del"
+            onClick={() => deleteSubTask(sub.id)}
+          />
+        )}
+      </div>
+    );
+  };
+
+  /* İcra olunmuş alt tapşırıqlar ayrıca açılıb-bağlanan bölmədədir —
+     əsas tapşırıqlardakı "Tamamlanmış" bölməsi ilə eyni məntiq. */
+  const renderCompletedSubTasks = (
+    variant: "simple" | "executor" | "full",
+  ) =>
+    completedSubs.length === 0 ? null : (
+      <div className="tsp-sub-completed">
+        <div
+          className="tsp-sub-completed-toggle"
+          onClick={() => setCompletedSubsOpen((prev) => !prev)}
+        >
+          <span className="tsp-sub-completed-arrow">
+            {completedSubsOpen ? "▼" : "▶"}
+          </span>
+          <span>İcra olunmuşlar</span>
+          <span className="tsp-sub-completed-badge">
+            {completedSubs.length}
+          </span>
+        </div>
+        {completedSubsOpen && (
+          <div className="tsp-sub-list">
+            {completedSubs.map((sub) => renderSubTaskItem(sub, variant))}
+          </div>
+        )}
+      </div>
+    );
+
   /* İcraçı alt tapşırığı təsdiqə göndərir. */
 
   const toggleSubTask =
@@ -3288,59 +3475,25 @@ function TaskSidePanel({
                   </div>
                 )}
 
-                {subs.length >
-                  0 && (
+                {(activeSubs.length > 0 ||
+                  completedSubs.length > 0) && (
                   <div className="tsp-section">
 
-                    <div className="tsp-section-header">
-                      <span>
-                        📋 Alt tapşırıqlar
-                      </span>
-                    </div>
+                    {activeSubs.length > 0 && (
+                      <>
+                        <div className="tsp-section-header">
+                          <span>
+                            📋 Alt tapşırıqlar
+                          </span>
+                        </div>
 
-                    <div className="tsp-sub-list">
+                        <div className="tsp-sub-list">
+                          {activeSubs.map((sub) => renderSubTaskItem(sub, "simple"))}
+                        </div>
+                      </>
+                    )}
 
-                      {subs.map(
-                        (sub) => (
-                          <div
-                            key={
-                              sub.id
-                            }
-                            className={`tsp-sub-item${
-                              sub.isCompleted
-                                ? " done"
-                                : ""
-                            }`}
-                          >
-
-                            {renderSubTaskCheck(sub)}
-
-                            {sub.isCompleted &&
-                              sub.completedByName && (
-                                <span className="tsp-sub-completed-by">
-                                  {
-                                    sub.completedByName
-                                  }
-                                </span>
-                              )}
-
-                            <span
-                              title={sub.title} className={`tsp-sub-ad${
-                                sub.isCompleted
-                                  ? " done"
-                                  : ""
-                              }`}
-                            >
-                              {
-                                sub.title
-                              }
-                            </span>
-
-                          </div>
-                        ),
-                      )}
-
-                    </div>
+                    {renderCompletedSubTasks("simple")}
 
                   </div>
                 )}
@@ -3691,141 +3844,13 @@ function TaskSidePanel({
 
                   </div>
 
-                  {subs.length >
-                    0 && (
+                  {activeSubs.length > 0 && (
                     <div className="tsp-sub-list">
-
-                      {subs.map(
-                        (sub) => (
-                          <div
-                            key={
-                              sub.id
-                            }
-                            className={`tsp-sub-item${
-                              sub.isCompleted
-                                ? " done"
-                                : ""
-                            }`}
-                          >
-
-                            {renderSubTaskCheck(sub)}
-
-                            {sub.isCompleted &&
-                              sub.completedByName && (
-                                <span className="tsp-sub-completed-by">
-                                  {
-                                    sub.completedByName
-                                  }
-                                </span>
-                              )}
-
-                            <div className="tsp-sub-title-group">
-                              {editingSubTaskId === sub.id ? (
-                                <input
-                                  className="tsp-sub-edit-input"
-                                  value={editingSubTaskTitle}
-                                  onChange={(e) => setEditingSubTaskTitle(e.target.value)}
-                                  onBlur={saveSubTaskTitle}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") saveSubTaskTitle();
-                                    if (e.key === "Escape") {
-                                      setEditingSubTaskId(null);
-                                      setEditingSubTaskTitle("");
-                                    }
-                                  }}
-                                  autoFocus
-                                />
-                              ) : (
-                                <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
-                                  {sub.title}
-                                </span>
-                              )}
-                            </div>
-
-                            {renderSubTaskApprovalControls(sub)}
-
-                            {isOwner &&
-                              editingSubTaskId !==
-                                sub.id && (
-                              <FaPencilAlt
-                                className="tsp-sub-edit"
-                                onClick={() =>
-                                  startEditingSubTask(
-                                    sub,
-                                  )
-                                }
-                              />
-                            )}
-
-                            {isOwner ? (
-                              <details className="tsp-sub-assignee-dropdown">
-                                <summary
-                                  className="tsp-sub-assignee"
-                                  title={getSubTaskAssignees(sub).map(a => a.name).join(", ") || "İcraçı seç"}
-                                >
-                                  {getSubTaskAssignees(sub).length
-                                    ? `${getSubTaskAssignees(sub).length} icraçı`
-                                    : "İcraçı seç"}
-                                </summary>
-                                <div className="tsp-sub-assignee-options">
-                                  {people
-                                    .filter(person => person.id && !person.isInformational)
-                                    .map((person) => {
-                                      const selected = getSubTaskAssigneeIds(sub)
-                                        .includes(person.id!);
-                                      return (
-                                        <label
-                                          key={person.id}
-                                          className="tsp-sub-assignee-option"
-                                        >
-                                          <input
-                                            type="checkbox"
-                                            checked={selected}
-                                            onChange={(e) => {
-                                              const ids = getSubTaskAssigneeIds(sub);
-                                              setSubTaskAssigneeSelection(previous => ({
-                                                ...previous,
-                                                [sub.id]: e.target.checked
-                                                  ? [...ids, person.id!]
-                                                  : ids.filter(id => id !== person.id),
-                                              }));
-                                            }}
-                                          />
-                                          <span>{person.fullName}</span>
-                                        </label>
-                                      );
-                                    })}
-                                  <button
-                                    type="button"
-                                    className="tsp-sub-assignee-save"
-                                    onClick={() =>
-                                      assignSubTask(
-                                        sub.id,
-                                        getSubTaskAssigneeIds(sub),
-                                      )
-                                    }
-                                  >
-                                    Yadda saxla
-                                  </button>
-                                </div>
-                              </details>
-                            ) : null}
-
-                            <FaTimes
-                              className="tsp-sub-del"
-                              onClick={() =>
-                                deleteSubTask(
-                                  sub.id,
-                                )
-                              }
-                            />
-
-                          </div>
-                        ),
-                      )}
-
+                      {activeSubs.map((sub) => renderSubTaskItem(sub, "full"))}
                     </div>
                   )}
+
+                  {renderCompletedSubTasks("full")}
 
                 </div>
 
@@ -4362,96 +4387,25 @@ function TaskSidePanel({
 
               <div className="tsp-col-scroll">
 
-                {subs.length >
-                  0 && (
+                {(activeSubs.length > 0 ||
+                  completedSubs.length > 0) && (
                   <div className="tsp-section">
 
-                    <div className="tsp-section-header">
-                      <span>
-                        📋 Alt tapşırıqlar
-                      </span>
-                    </div>
+                    {activeSubs.length > 0 && (
+                      <>
+                        <div className="tsp-section-header">
+                          <span>
+                            📋 Alt tapşırıqlar
+                          </span>
+                        </div>
 
-                    <div className="tsp-sub-list">
+                        <div className="tsp-sub-list">
+                          {activeSubs.map((sub) => renderSubTaskItem(sub, "executor"))}
+                        </div>
+                      </>
+                    )}
 
-                      {subs.map(
-                        (sub) => {
-
-                          const mine =
-                            isMySubTask(
-                              sub,
-                            );
-
-                          const hasAssignee =
-                            !!(
-                              sub.assigneeId ||
-                              sub.assigneeLogin ||
-                              sub.assigneeName
-                            );
-
-                          return (
-                            <div
-                              key={
-                                sub.id
-                              }
-                              className={`tsp-sub-item${
-                                sub.isCompleted
-                                  ? " done"
-                                  : ""
-                              }${
-                                mine
-                                  ? " mine"
-                                  : hasAssignee
-                                  ? " not-mine"
-                                  : " unassigned"
-                              }`}
-                            >
-
-                              {renderSubTaskCheck(sub)}
-
-                              {sub.isCompleted &&
-                                sub.completedByName && (
-                                  <span className="tsp-sub-completed-by">
-                                    {
-                                      sub.completedByName
-                                    }
-                                  </span>
-                                )}
-
-                              <span
-                                title={sub.title} className={`tsp-sub-ad${
-                                  sub.isCompleted
-                                    ? " done"
-                                    : ""
-                                }`}
-                              >
-                                {
-                                  sub.title
-                                }
-                              </span>
-
-                              {mine ? (
-                                <span className="tsp-sub-owner-badge mine">
-                                  ✓ Sənə aiddir
-                                </span>
-                              ) : hasAssignee ? (
-                                <span className="tsp-sub-owner-badge other">
-                                  Sənə aid deyil
-                                </span>
-                              ) : (
-                                <span className="tsp-sub-owner-badge unassigned">
-                                  İcraçı təyin edilməyib
-                                </span>
-                              )}
-
-                              {renderSubTaskApprovalControls(sub)}
-
-                            </div>
-                          );
-                        },
-                      )}
-
-                    </div>
+                    {renderCompletedSubTasks("executor")}
 
                   </div>
                 )}
@@ -4785,141 +4739,13 @@ function TaskSidePanel({
 
                 </div>
 
-                {subs.length >
-                  0 && (
+                {activeSubs.length > 0 && (
                   <div className="tsp-sub-list">
-
-                    {subs.map(
-                      (sub) => (
-                        <div
-                          key={
-                            sub.id
-                          }
-                          className={`tsp-sub-item${
-                            sub.isCompleted
-                              ? " done"
-                              : ""
-                          }`}
-                        >
-
-                          {renderSubTaskCheck(sub)}
-
-                          {sub.isCompleted &&
-                            sub.completedByName && (
-                            <span className="tsp-sub-completed-by">
-                              {
-                                sub.completedByName
-                              }
-                            </span>
-                          )}
-
-                          <div className="tsp-sub-title-group">
-                            {editingSubTaskId === sub.id ? (
-                              <input
-                                className="tsp-sub-edit-input"
-                                value={editingSubTaskTitle}
-                                onChange={(e) => setEditingSubTaskTitle(e.target.value)}
-                                onBlur={saveSubTaskTitle}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") saveSubTaskTitle();
-                                  if (e.key === "Escape") {
-                                    setEditingSubTaskId(null);
-                                    setEditingSubTaskTitle("");
-                                  }
-                                }}
-                                autoFocus
-                              />
-                            ) : (
-                              <span title={sub.title} className={`tsp-sub-ad${sub.isCompleted ? " done" : ""}`}>
-                                {sub.title}
-                              </span>
-                            )}
-                          </div>
-
-                          {renderSubTaskApprovalControls(sub)}
-
-                          {isOwner &&
-                            editingSubTaskId !==
-                              sub.id && (
-                              <FaPencilAlt
-                                className="tsp-sub-edit"
-                                onClick={() =>
-                                  startEditingSubTask(
-                                    sub,
-                                  )
-                                }
-                              />
-                            )}
-
-                          {isOwner ? (
-                            <details className="tsp-sub-assignee-dropdown">
-                              <summary
-                                className="tsp-sub-assignee"
-                                title={getSubTaskAssignees(sub).map(a => a.name).join(", ") || "İcraçı seç"}
-                              >
-                                {getSubTaskAssignees(sub).length
-                                  ? `${getSubTaskAssignees(sub).length} icraçı`
-                                  : "İcraçı seç"}
-                              </summary>
-                              <div className="tsp-sub-assignee-options">
-                                {people
-                                  .filter(person => person.id && !person.isInformational)
-                                  .map((person) => {
-                                    const selected = getSubTaskAssigneeIds(sub)
-                                      .includes(person.id!);
-                                    return (
-                                      <label
-                                        key={person.id}
-                                        className="tsp-sub-assignee-option"
-                                      >
-                                        <input
-                                          type="checkbox"
-                                          checked={selected}
-                                          onChange={(e) => {
-                                            const ids = getSubTaskAssigneeIds(sub);
-                                            setSubTaskAssigneeSelection(previous => ({
-                                              ...previous,
-                                              [sub.id]: e.target.checked
-                                                ? [...ids, person.id!]
-                                                : ids.filter(id => id !== person.id),
-                                            }));
-                                          }}
-                                        />
-                                        <span>{person.fullName}</span>
-                                      </label>
-                                    );
-                                  })}
-                                <button
-                                  type="button"
-                                  className="tsp-sub-assignee-save"
-                                  onClick={() =>
-                                    assignSubTask(
-                                      sub.id,
-                                      getSubTaskAssigneeIds(sub),
-                                    )
-                                  }
-                                >
-                                  Yadda saxla
-                                </button>
-                              </div>
-                            </details>
-                          ) : null}
-
-                          <FaTimes
-                            className="tsp-sub-del"
-                            onClick={() =>
-                              deleteSubTask(
-                                sub.id,
-                              )
-                            }
-                          />
-
-                        </div>
-                      ),
-                    )}
-
+                    {activeSubs.map((sub) => renderSubTaskItem(sub, "full"))}
                   </div>
                 )}
+
+                {renderCompletedSubTasks("full")}
 
               </div>
 

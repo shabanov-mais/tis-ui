@@ -1672,13 +1672,20 @@ function Dashboard({
   const matchesTaskSearch = (
     task: NewTask,
     search: string,
+    completedMode = false,
   ) => {
     const query = search.trim().toLocaleLowerCase("az-AZ");
     if (!query) return true;
 
+    // Axtarış da görüntü bölgüsünə uyğundur: aktiv siyahıda yalnız aktiv,
+    // "Tamamlanmış" siyahısında yalnız icra olunmuş alt tapşırıq adına görə tapılır.
+    const pool = (task.subTasks || []).filter((subTask) =>
+      completedMode ? subTask.isCompleted : !subTask.isCompleted,
+    );
+
     return (
       task.title.toLocaleLowerCase("az-AZ").includes(query) ||
-      (task.subTasks || []).some((subTask) =>
+      pool.some((subTask) =>
         subTask.title.toLocaleLowerCase("az-AZ").includes(query),
       )
     );
@@ -1748,7 +1755,7 @@ function Dashboard({
   const filteredCompletedTasks =
     sortTasks(
       myCompletedTasks.filter(
-        (task) => matchesTaskSearch(task, completedSearch),
+        (task) => matchesTaskSearch(task, completedSearch, true),
       ),
     );
 
@@ -2026,6 +2033,13 @@ function Dashboard({
       task.subTasks ||
       [];
 
+    // Kartdakı alt tapşırıq siyahısı əsas tapşırıqdakı kimi bölünür:
+    // aktiv tapşırıqda yalnız aktiv, tamamlanmış tapşırıqda yalnız
+    // icra olunmuş alt tapşırıqlar görünür (sayğac ümumi qalır).
+    const visibleSubs: any[] = task.isCompleted
+      ? subs.filter((x: any) => x.isCompleted)
+      : subs.filter((x: any) => !x.isCompleted);
+
     // Qırmızı ikon yalnız oxunmamış mesaj olduqda görünür. Yeni yaradılmış
     // taskda icraçı hələ taskı görmədiyi üçün unreadByLogins-ə düşür, amma
     // mesaj olmadığı üçün qırmızı olmamalıdır.
@@ -2063,7 +2077,7 @@ function Dashboard({
           </div>
 
           <div className="task-subs">
-            {subs.map(
+            {visibleSubs.map(
               (
                 x: any,
                 i: number,

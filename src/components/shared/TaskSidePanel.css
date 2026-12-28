@@ -499,6 +499,11 @@
   outline: none;
 }
 .tsp-sub-assignee:focus { border-color: var(--tsp-accent); }
+.tsp-sub-assignee.has-assignee {
+  background: var(--tsp-accent);
+  border-color: var(--tsp-accent);
+  color: #fff;
+}
 .tsp-sub-assignee-dropdown {
   position: relative;
   flex-shrink: 0;
@@ -1381,18 +1386,6 @@ a.tsp-file-name:hover { text-decoration: underline; }
   flex-shrink: 0;
 }
 
-.tsp-sub-owner-badge.mine {
-  color: #1d4ed8;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-}
-
-.tsp-sub-owner-badge.other {
-  color: #64748b;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-}
-
 .tsp-sub-owner-badge.unassigned {
   color: #92400e;
   background: #fffbeb;
@@ -1409,4 +1402,37 @@ a.tsp-file-name:hover { text-decoration: underline; }
 
 .tsp-sub-item.unassigned {
   opacity: 0.9;
+}
+
+.tsp-sub-completed {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+}
+.tsp-sub-completed-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tsp-text);
+  background: var(--tsp-surface-2);
+  border: 1px solid var(--tsp-border);
+  border-radius: 8px;
+  user-select: none;
+}
+.tsp-sub-completed-arrow {
+  font-size: 11px;
+  width: 14px;
+}
+.tsp-sub-completed-badge {
+  background: var(--tsp-accent);
+  color: #fff;
+  border-radius: 10px;
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 2px;
 }
