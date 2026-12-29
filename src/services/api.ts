@@ -37,7 +37,12 @@ const requireTaskGuid = (taskId: string) => {
 // TOKEN
 export const getToken = (): string | null => localStorage.getItem("token");
 export const setToken = (token: string) => localStorage.setItem("token", token);
-export const removeToken = () => localStorage.removeItem("token");
+export const getRefreshToken = (): string | null => localStorage.getItem("refreshToken");
+export const setRefreshToken = (token: string) => localStorage.setItem("refreshToken", token);
+export const removeToken = () => {
+  localStorage.removeItem("token");
+  localStorage.removeItem("refreshToken");
+};
 
 export type UserRole =
   | "SuperAdmin"
@@ -424,7 +429,43 @@ const userFriendlyApiError = (payload: any): string => {
   if (/\b(the|must|invalid|required|failed|error|exception|request|user|password)\b/i.test(rawMessage)) return "Sor\u011fu icra olunmad\u0131. Daxil etdiyiniz m\u0259lumatlar\u0131 yoxlay\u0131b yenid\u0259n c\u0259hd edin.";
   return rawMessage;
 };
-const request = async (endpoint: string, options: RequestInit = {}) => {
+// Access token müddəti bitəndə refresh token ilə sessiyanı sessiyasız
+// (login ekranına atmadan) yeniləyirik. Paralel 401-lər üçün tək promise —
+// hamısı eyni refresh əməliyyatını gözləyib yeni token-lə təkrarlanir.
+let refreshTokenPromise: Promise<string | null> | null = null;
+
+const refreshAccessToken = async (): Promise<string | null> => {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) return null;
+  if (!refreshTokenPromise) {
+    refreshTokenPromise = (async () => {
+      try {
+        const response = await fetch(`${API_URL}/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        });
+        if (!response.ok) return null;
+        const data = await response.json();
+        if (!data?.token) return null;
+        setToken(data.token);
+        if (data.refreshToken) setRefreshToken(data.refreshToken);
+        return data.token as string;
+      } catch {
+        return null;
+      } finally {
+        refreshTokenPromise = null;
+      }
+    })();
+  }
+  return refreshTokenPromise;
+};
+
+const request = async (
+  endpoint: string,
+  options: RequestInit = {},
+  retryOn401 = true,
+) => {
   const token = getToken();
   const headers: HeadersInit = {
     "Content-Type": "application/json",
@@ -435,6 +476,15 @@ const request = async (endpoint: string, options: RequestInit = {}) => {
     ...options,
     headers,
   });
+  if (
+    response.status === 401 &&
+    retryOn401 &&
+    endpoint !== "/auth/refresh" &&
+    endpoint !== "/auth/login"
+  ) {
+    const newToken = await refreshAccessToken();
+    if (newToken) return request(endpoint, options, false);
+  }
   if (!response.ok) {
     if (response.status === 401) removeToken();
     const error = await response.json().catch(() => ({}));
@@ -453,7 +503,19 @@ export const authAPI = {
     }),
   register: async (dto: any) =>
     request("/auth/register", { method: "POST", body: JSON.stringify(dto) }),
-  logout: async () => request("/auth/logout", { method: "POST" }),
+  logout: async () => {
+    const refreshToken = getRefreshToken();
+    try {
+      await fetch(`${API_URL}/auth/logout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: refreshToken ?? "" }),
+      });
+    } catch {
+      // Şəbəkə xətası olsa belə lokal sessiya bağlanır
+    }
+    removeToken();
+  },
   me: async () => request("/auth/me"),
   changeCredentials: async (currentPassword: string, newUsername?: string, newPassword?: string) =>
     request("/auth/change-credentials", {
@@ -630,6 +692,11 @@ export const tasksAPI = {
     }),
   deleteComment: async (taskId: string, commentId: string) =>
     request(`/tasks/${taskId}/comments/${commentId}`, { method: "DELETE" }),
+  editComment: async (taskId: string, commentId: string, text: string) =>
+    request(`/tasks/${taskId}/comments/${commentId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ Text: text }),
+    }),
   markAsRead: async (taskId: string) =>
     request(`/tasks/${taskId}/read`, { method: "POST" }),
   markSubTaskAsRead: async (taskId: string, subTaskId: string) =>

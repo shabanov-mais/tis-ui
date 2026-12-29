@@ -3399,6 +3399,7 @@ function Dashboard({
                           const {
                             authAPI,
                             setToken,
+                            setRefreshToken,
                           } =
                             await import(
                               "../../services/api"
@@ -3417,6 +3418,9 @@ function Dashboard({
                             setToken(
                               res.token,
                             );
+                            if (res.refreshToken) {
+                              setRefreshToken(res.refreshToken);
+                            }
                           }
 
                           setSettingsSuccess(
@@ -3594,6 +3598,7 @@ function Dashboard({
                           const {
                             authAPI,
                             setToken,
+                            setRefreshToken,
                           } =
                             await import(
                               "../../services/api"
@@ -3612,6 +3617,9 @@ function Dashboard({
                             setToken(
                               res.token,
                             );
+                            if (res.refreshToken) {
+                              setRefreshToken(res.refreshToken);
+                            }
                           }
 
                           setSettingsSuccess(

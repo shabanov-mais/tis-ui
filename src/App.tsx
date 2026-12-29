@@ -64,6 +64,7 @@ function App() {
       force: true,
     })
     void stopRealtime()
+    void authAPI.logout()
     removeToken()
     localStorage.removeItem('currentUser')
     setCurrentUser(null)

@@ -1573,37 +1573,59 @@ function TaskSidePanel({
       if (
         editingMsgId
       ) {
-        const updated =
-          (
-            task.comments ||
-            []
-          ).map(
-            (m) =>
-              m.id ===
-              editingMsgId
-                ? {
-                    ...m,
-                    text:
-                      commentText.trim(),
-                    isEdited:
-                      true,
-                  }
-                : m,
+        try {
+          const result =
+            await tasksAPI.editComment(
+              task.id,
+              editingMsgId,
+              commentText.trim(),
+            );
+
+          const updated =
+            (
+              task.comments ||
+              []
+            ).map(
+              (m) =>
+                m.id ===
+                editingMsgId
+                  ? {
+                      ...mapCommentToMessage(
+                        result,
+                        m,
+                      ),
+                      isEdited:
+                        true,
+                    }
+                  : m,
+            );
+
+          onUpdateTask(
+            {
+              ...task,
+              comments:
+                updated,
+            },
+            false,
+            false,
           );
 
-        onUpdateTask({
-          ...task,
-          comments:
-            updated,
-        });
+          setEditingMsgId(
+            null,
+          );
 
-        setEditingMsgId(
-          null,
-        );
-
-        setCommentText(
-          "",
-        );
+          setCommentText(
+            "",
+          );
+        } catch (
+          error
+        ) {
+          void appAlert(
+            error instanceof Error
+              ? error.message
+              : "Mesaj yenilənmədi.",
+          );
+        }
 
         return;
       }

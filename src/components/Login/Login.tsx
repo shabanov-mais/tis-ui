@@ -5,7 +5,7 @@ import {
   FaEye,
   FaEyeSlash,
 } from "react-icons/fa";
-import { authAPI, setToken, mapUserDto, getRoleDisplayName } from "../../services/api";
+import { authAPI, setToken, setRefreshToken, mapUserDto, getRoleDisplayName } from "../../services/api";
 import { addLog } from "../shared/logHelper";
 import "./Login.css";
 import ThemeToggle from "../shared/ThemeToggle";
@@ -34,6 +34,7 @@ function Login({ onLogin }: LoginProps) {
       const data = await authAPI.login(login, password);
 
       setToken(data.token);
+      if (data.refreshToken) setRefreshToken(data.refreshToken);
 
       const raw = mapUserDto(data.user || data);
 
